@@ -56,8 +56,21 @@ let state = {
  * @param {HTMLElement} container
  * @param {string} [initialTopic]
  */
+let isKeyChangeBound = false;
+
 export function renderAiQuizPage(container, initialTopic = null) {
   if (!container) return;
+
+  if (!isKeyChangeBound) {
+    isKeyChangeBound = true;
+    window.addEventListener('finsmart:gemini-key-change', () => {
+      const appMain = document.getElementById('app-main');
+      if (appState.currentRoute === 'ai-quiz' && state.view === 'generator' && appMain) {
+        renderGeneratorView(appMain);
+        if (window.lucide) window.lucide.createIcons();
+      }
+    });
+  }
 
   if (initialTopic) {
     state.topic = initialTopic;

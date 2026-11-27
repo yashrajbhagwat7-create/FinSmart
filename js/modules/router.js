@@ -67,6 +67,7 @@ function handleRouteChange() {
       renderAiQuizPage(appMain);
       break;
     case 'gemini-key':
+      renderAiQuizPage(appMain);
       openApiKeyModal();
       break;
     case 'insights':

@@ -8,13 +8,14 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
-const FALLBACK_MODEL = 'gemini-1.5-flash';
+const DEFAULT_MODEL = 'gemini-3.8-flash';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_MODELS = new Set([
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
-  'gemini-1.5-pro'
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-2.5-flash'
 ]);
 
 function stripWrappingQuotes(value) {
@@ -188,14 +189,14 @@ module.exports = async function handler(req, res) {
   const payload = isPing
     ? {
         contents: [{ parts: [{ text: 'Respond with exactly one word: READY.' }] }],
-        generationConfig: { maxOutputTokens: 10, temperature: 0.1 }
+        generationConfig: { maxOutputTokens: 1024, temperature: 0.1 }
       }
     : {
         contents: body.contents,
         generationConfig: body.generationConfig || {
           responseMimeType: 'application/json',
           temperature: 0.7,
-          maxOutputTokens: 3000
+          maxOutputTokens: 8192
         }
       };
 

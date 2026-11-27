@@ -13,33 +13,39 @@ const STORAGE_KEYS = {
 // Available Gemini models for users
 export const AVAILABLE_MODELS = [
   {
+    id: 'gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash',
+    tag: 'Fast & Recommended',
+    description: 'High-speed production model with strong reasoning for scenario quizzes.'
+  },
+  {
+    id: 'gemini-3.5-flash-lite',
+    name: 'Gemini 3.5 Flash-Lite',
+    tag: 'High Quota & Ultra Fast',
+    description: 'Lightweight, cost-efficient model with generous rate limits.'
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    name: 'Gemini 4 Hydrogen',
+    tag: 'Balanced Intelligence',
+    description: 'Strong multi-concept financial explanations and structured JSON output.'
+  },
+  {
+    id: 'gemini-4-argon',
+    name: 'Gemini 4 Argon',
+    tag: 'Deep Reasoning',
+    description: 'Best for intricate multi-step financial logic, taxation, and math.'
+  },
+  {
     id: 'gemini-2.5-flash',
     name: 'Gemini 2.5 Flash',
-    tag: 'Fast & Recommended',
-    description: 'Fastest generation with outstanding reasoning capabilities for quizzes.'
-  },
-  {
-    id: 'gemini-2.0-flash',
-    name: 'Gemini 2.0 Flash',
-    tag: 'Next-Gen',
-    description: 'High-speed multimodal generation with advanced instruction following.'
-  },
-  {
-    id: 'gemini-1.5-flash',
-    name: 'Gemini 1.5 Flash',
-    tag: 'High Quota & Stable',
-    description: 'Extremely reliable, high free-tier limits, fast response times.'
-  },
-  {
-    id: 'gemini-1.5-pro',
-    name: 'Gemini 1.5 Pro',
-    tag: 'Deep Reasoning',
-    description: 'Best for intricate multi-step financial logic and tax regulations.'
+    tag: 'Legacy Compatible',
+    description: 'Previous-generation Flash model for keys pinned to 2.5 endpoints.'
   }
 ];
 
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
-export const FALLBACK_MODEL = 'gemini-1.5-flash';
+export const DEFAULT_MODEL = 'gemini-3.8-flash';
+export const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 let serverConfig = {
   checked: false,
@@ -216,26 +222,71 @@ if (typeof window !== 'undefined') {
 // API VALIDATION & TESTING
 // ============================================================================
 
+function extractGeminiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  const visible = parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('');
+  if (visible) return visible;
+  return parts.filter(p => typeof p.text === 'string').map(p => p.text).join('');
+}
+
+async function discoverWorkingGeminiModel(apiKey, excludedModel = '') {
+  if (!apiKey) return null;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    const models = Array.isArray(data?.models) ? data.models : [];
+    const supported = models
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        typeof m.name === 'string' &&
+        m.name.includes('gemini')
+      )
+      .map(m => m.name.replace(/^models\//, ''))
+      .filter(id => id !== excludedModel && !id.includes('embedding') && !id.includes('tts') && !id.includes('image'));
+
+    if (supported.length === 0) return null;
+
+    const preferredOrder = [
+      ...AVAILABLE_MODELS.map(m => m.id),
+      'gemini-3.5-flash',
+      'gemini-2.5-flash-lite'
+    ];
+    for (const pref of preferredOrder) {
+      if (supported.includes(pref)) return pref;
+    }
+    return supported.find(id => id.includes('flash')) || supported[0];
+  } catch (e) {
+    return null;
+  }
+}
+
 async function callGeminiWithKeyOrProxy({ apiKey, model, contents, generationConfig, action = 'generate' }) {
   if (apiKey) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    let response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents, generationConfig })
-    });
-
-    if (!response.ok && response.status === 404 && model !== FALLBACK_MODEL) {
-      const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${FALLBACK_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      response = await fetch(fallbackEndpoint, {
+    const sendDirect = (targetModel) => fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents, generationConfig })
-      });
-      return { response, modelUsed: FALLBACK_MODEL };
+      }
+    );
+
+    let response = await sendDirect(model);
+    let modelUsed = model;
+
+    if (!response.ok && response.status === 404) {
+      const discovered = await discoverWorkingGeminiModel(apiKey, model);
+      const nextModel = discovered || (model !== FALLBACK_MODEL ? FALLBACK_MODEL : null);
+      if (nextModel) {
+        response = await sendDirect(nextModel);
+        modelUsed = nextModel;
+      }
     }
 
-    return { response, modelUsed: model };
+    return { response, modelUsed };
   }
 
   const response = await fetch('/api/gemini', {
@@ -248,15 +299,16 @@ async function callGeminiWithKeyOrProxy({ apiKey, model, contents, generationCon
 
 /**
  * Tests a Gemini API key (or the built-in server .env key if omitted) by making a ping call.
- * Returns { success: boolean, message: string, modelUsed?: string }
+ * Returns { success: boolean, message: string, modelUsed?: string, errorType?: string }
  */
-export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
-  const personalKey = (apiKeyToTest ?? getGeminiApiKey() ?? '').trim();
+export async function testGeminiApiKey(apiKeyToTest = undefined, modelId = null) {
+  const personalKey = (apiKeyToTest === undefined ? getGeminiApiKey() : (apiKeyToTest || '')).trim();
   const hasServer = !personalKey && (await checkServerGeminiStatus());
 
   if (!personalKey && !hasServer) {
     return {
       success: false,
+      errorType: 'empty',
       message: 'Please provide an API key to test.'
     };
   }
@@ -269,7 +321,7 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
       model,
       action: 'ping',
       contents: [{ parts: [{ text: 'Respond with exactly one word: READY.' }] }],
-      generationConfig: { maxOutputTokens: 10, temperature: 0.1 }
+      generationConfig: { maxOutputTokens: 1024, temperature: 0.1 }
     });
 
     const data = await response.json().catch(() => ({}));
@@ -280,6 +332,7 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
       if (response.status === 400 && errorMsg.toLowerCase().includes('api key not valid')) {
         return {
           success: false,
+          errorType: 'invalid_key',
           message: 'The API key is invalid. Please double check that you copied it correctly from Google AI Studio.'
         };
       }
@@ -287,19 +340,21 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
       if (response.status === 429) {
         return {
           success: false,
-          message: 'Rate limit or free quota exceeded on this API key. Please wait a few minutes or try a different key.'
+          errorType: 'quota',
+          message: 'Rate limit or free quota exceeded on this API key. You can still save it and try generating in a minute.'
         };
       }
 
       return {
         success: false,
+        errorType: 'api_error',
         message: `Gemini API error: ${errorMsg}`
       };
     }
 
     const activeModel = data?.modelUsed || modelUsed;
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    if (text) {
+    const text = extractGeminiText(data);
+    if (text || (Array.isArray(data?.candidates) && data.candidates.length > 0)) {
       return {
         success: true,
         message: personalKey
@@ -311,11 +366,13 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
 
     return {
       success: false,
+      errorType: 'empty_response',
       message: 'Empty response received from Gemini API.'
     };
   } catch (err) {
     return {
       success: false,
+      errorType: 'network',
       message: `Network error connecting to Gemini API: ${err.message || 'Please check your internet connection.'}`
     };
   }
@@ -386,7 +443,7 @@ Follow this exact JSON schema:
   const generationConfig = {
     responseMimeType: 'application/json',
     temperature: 0.7,
-    maxOutputTokens: 3000
+    maxOutputTokens: 8192
   };
 
   let response;
@@ -426,7 +483,7 @@ Follow this exact JSON schema:
   }
 
   const result = await response.json();
-  const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const rawText = extractGeminiText(result);
 
   if (!rawText) {
     throw new Error('Gemini returned an empty response. Please try again.');
