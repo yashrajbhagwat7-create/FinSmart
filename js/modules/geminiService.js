@@ -284,7 +284,7 @@ async function callGeminiWithKeyOrProxy({ apiKey, model, contents, generationCon
     let response = await sendDirect(model);
     let modelUsed = model;
 
-    if (!response.ok && response.status === 404) {
+    if (!response.ok && (response.status === 404 || response.status === 503)) {
       const discovered = await discoverWorkingGeminiModel(apiKey, model);
       const nextModel = discovered || (model !== FALLBACK_MODEL ? FALLBACK_MODEL : null);
       if (nextModel) {

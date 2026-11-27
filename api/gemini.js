@@ -13,10 +13,29 @@ const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_MODELS = new Set([
   'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
   'gemini-4-hydrogen',
   'gemini-4-argon',
-  'gemini-2.5-flash'
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite'
 ]);
+
+const ENV_KEY_NAMES = [
+  'GEMINI_API_KEY',
+  'GOOGLE_GEMINI_API_KEY',
+  'GOOGLE_API_KEY',
+  'GEMINI_KEY'
+];
+
+function isConfiguredApiKey(value) {
+  if (!value || typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length > 5 && trimmed !== 'your_google_gemini_api_key_here';
+}
+
+function isValidModelName(model) {
+  return typeof model === 'string' && /^gemini-[a-z0-9.-]+$/i.test(model.trim());
+}
 
 function stripWrappingQuotes(value) {
   const trimmed = value.trim();
@@ -99,9 +118,26 @@ function resolveEnvConfig() {
     } catch (e) {}
   }
 
-  const apiKey = (fileVars.GEMINI_API_KEY || process.env.GEMINI_API_KEY || '').trim();
-  const rawModel = (fileVars.GEMINI_MODEL || process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-  const defaultModel = ALLOWED_MODELS.has(rawModel) ? rawModel : DEFAULT_MODEL;
+  let apiKey = '';
+  for (const keyName of ENV_KEY_NAMES) {
+    const fileVal = fileVars[keyName] ? stripWrappingQuotes(String(fileVars[keyName])) : '';
+    if (isConfiguredApiKey(fileVal)) {
+      apiKey = fileVal;
+      break;
+    }
+    const procVal = process.env[keyName] ? stripWrappingQuotes(String(process.env[keyName])) : '';
+    if (isConfiguredApiKey(procVal)) {
+      apiKey = procVal;
+      break;
+    }
+  }
+
+  const rawModel = stripWrappingQuotes(
+    String(fileVars.GEMINI_MODEL || process.env.GEMINI_MODEL || DEFAULT_MODEL)
+  );
+  const defaultModel = ALLOWED_MODELS.has(rawModel) || isValidModelName(rawModel)
+    ? rawModel
+    : DEFAULT_MODEL;
 
   return { apiKey, defaultModel };
 }
@@ -183,7 +219,7 @@ module.exports = async function handler(req, res) {
 
   if (req.method === 'GET') {
     return sendJson(res, 200, {
-      available: Boolean(apiKey && apiKey.length > 5),
+      available: isConfiguredApiKey(apiKey),
       defaultModel
     });
   }
@@ -193,11 +229,11 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 405, { error: { message: 'Method Not Allowed' } });
   }
 
-  if (!apiKey || apiKey.length <= 5 || apiKey === 'your_google_gemini_api_key_here') {
+  if (!isConfiguredApiKey(apiKey)) {
     return sendJson(res, 400, {
       error: {
         code: 'MISSING_SERVER_KEY',
-        message: 'Server Gemini API key is not configured in .env.'
+        message: 'Server Gemini API key is not configured. Set GEMINI_API_KEY in Vercel Project Settings -> Environment Variables (or local .env).'
       }
     });
   }
@@ -210,7 +246,9 @@ module.exports = async function handler(req, res) {
   }
 
   const requestedModel = typeof body.model === 'string' ? body.model.trim() : defaultModel;
-  let activeModel = ALLOWED_MODELS.has(requestedModel) ? requestedModel : defaultModel;
+  let activeModel = ALLOWED_MODELS.has(requestedModel) || isValidModelName(requestedModel)
+    ? requestedModel
+    : defaultModel;
 
   const isPing = body.action === 'ping';
   const payload = isPing
@@ -234,7 +272,7 @@ module.exports = async function handler(req, res) {
   try {
     let { response, data } = await callGeminiEndpoint(activeModel, apiKey, payload);
 
-    if (!response.ok && response.status === 404) {
+    if (!response.ok && (response.status === 404 || response.status === 503)) {
       const discovered = await discoverWorkingGeminiModel(apiKey, activeModel);
       const nextModel = discovered || (activeModel !== FALLBACK_MODEL ? FALLBACK_MODEL : null);
       if (nextModel) {
