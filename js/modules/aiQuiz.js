@@ -148,10 +148,10 @@ function renderGeneratorView(container) {
               class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
                 isKeyConfigured 
                   ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/80' 
-                  : 'bg-amber-950/60 border-amber-500/40 text-amber-300 hover:bg-amber-900/80 animate-pulse'
+                  : 'bg-navy-800/80 border-slate-500/40 text-slate-200 hover:bg-navy-800'
               }">
               <i data-lucide="key" class="w-3.5 h-3.5"></i>
-              <span>${isPersonalKey ? `API Key Active (${maskedKey})` : isServerKey ? 'Built-in AI Key Active' : 'Enter Gemini API Key'}</span>
+              <span>${isPersonalKey ? `Personal Key (${maskedKey})` : isServerKey ? 'Server AI Active (Optional Key)' : 'Optional: Add API Key'}</span>
             </button>
           </div>
 
@@ -166,15 +166,15 @@ function renderGeneratorView(container) {
 
       <!-- API Key Status / Action Notice -->
       ${!isKeyConfigured ? `
-        <div class="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 rounded-3xl p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="bg-slate-50 border border-slate-200 rounded-3xl p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div class="flex items-start gap-3.5">
-            <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
               <i data-lucide="key" class="w-5 h-5"></i>
             </div>
             <div>
-              <h4 class="text-sm font-bold text-slate-900">Gemini API Key Required for Live AI Generation</h4>
+              <h4 class="text-sm font-bold text-slate-900">Personal Gemini API Key (Optional)</h4>
               <p class="text-xs text-slate-600 mt-1">
-                To create custom quizzes via Gemini AI, please provide your free API key from Google AI Studio. Stored 100% locally in your browser.
+                No key setup is required when the built-in server AI is available. If the server key isn't active or hits a limit, you can optionally add your own free Gemini key or take our Instant Sample AI Quizzes below.
               </p>
             </div>
           </div>
@@ -182,8 +182,8 @@ function renderGeneratorView(container) {
             <button 
               type="button" 
               id="btn-open-api-banner" 
-              class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md transition whitespace-nowrap flex items-center justify-center gap-1.5">
-              <i data-lucide="key" class="w-3.5 h-3.5"></i> Set Up API Key (Free)
+              class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs shadow-sm transition whitespace-nowrap flex items-center justify-center gap-1.5">
+              <i data-lucide="key" class="w-3.5 h-3.5"></i> Add Personal Key (Optional)
             </button>
           </div>
         </div>
@@ -191,15 +191,15 @@ function renderGeneratorView(container) {
         <div class="bg-white border border-emerald-200/80 rounded-2xl px-5 py-3.5 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
           <div class="flex items-center gap-2.5 text-xs text-slate-700">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span><strong>Gemini AI ${isPersonalKey ? 'Connected' : 'Ready'}:</strong> Using <code class="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-mono text-[11px]">${currentModel}</code></span>
+            <span><strong>Gemini AI ${isPersonalKey ? 'Connected' : 'Ready (Server Key)'}:</strong> Using <code class="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-mono text-[11px]">${currentModel}</code></span>
             <span class="text-slate-400">|</span>
-            <span class="text-slate-500 font-mono text-[11px]">${maskedKey}</span>
+            <span class="text-slate-500 font-mono text-[11px]">${isPersonalKey ? maskedKey : 'No user API key needed'}</span>
           </div>
           <button 
             type="button" 
             id="btn-change-api-key" 
             class="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
-            <i data-lucide="settings" class="w-3.5 h-3.5"></i> ${isPersonalKey ? 'Change Key or Model' : 'Model / Override Key'}
+            <i data-lucide="settings" class="w-3.5 h-3.5"></i> ${isPersonalKey ? 'Change Key or Model' : 'Model / Optional Personal Key'}
           </button>
         </div>
       `}
@@ -349,12 +349,20 @@ function renderGeneratorView(container) {
 
         <!-- Error display if any -->
         ${state.error ? `
-          <div class="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex items-start gap-3">
-            <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
-            <div>
-              <strong class="block font-bold mb-0.5">Generation Error:</strong>
-              <span>${state.error}</span>
+          <div class="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
+              <div>
+                <strong class="block font-bold mb-0.5">Generation Notice:</strong>
+                <span>${state.error}</span>
+              </div>
             </div>
+            <button
+              type="button"
+              id="btn-error-add-key"
+              class="shrink-0 px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-xs transition flex items-center gap-1.5">
+              <i data-lucide="key" class="w-3.5 h-3.5"></i> Use Personal API Key
+            </button>
           </div>
         ` : ''}
 
@@ -496,14 +504,23 @@ function attachGeneratorListeners(container) {
   container.querySelector('#btn-ai-header-key')?.addEventListener('click', openModal);
   container.querySelector('#btn-open-api-banner')?.addEventListener('click', openModal);
   container.querySelector('#btn-change-api-key')?.addEventListener('click', openModal);
+  container.querySelector('#btn-error-add-key')?.addEventListener('click', () => {
+    openApiKeyModal({
+      message: 'Enter your own free Google Gemini API key to generate quizzes when the server key is unavailable or rate-limited.',
+      onSaved: () => {
+        state.error = null;
+        triggerQuizGeneration(container);
+      }
+    });
+  });
 
   // Generate Button Click
   container.querySelector('#btn-generate-ai-quiz')?.addEventListener('click', async () => {
-    await checkServerGeminiStatus();
-    // If neither personal key nor server .env key is configured, guide user to enter one!
+    await checkServerGeminiStatus(true);
+    // Only prompt for a personal API key when the built-in server key is not available
     if (!hasGeminiApiKey()) {
       openApiKeyModal({
-        message: 'A Google Gemini API key is needed to generate live AI quizzes. Please paste your key below (it only takes 30 seconds to get one for free).',
+        message: 'The built-in server AI key is currently unavailable. Optionally enter your own free Gemini API key below to generate live quizzes, or try the Instant Sample AI Quizzes.',
         onSaved: () => {
           triggerQuizGeneration(container);
         }
@@ -565,18 +582,34 @@ async function triggerQuizGeneration(container) {
     console.error('Quiz generation failure:', err);
     state.view = 'generator';
 
-    if (err.message === 'MISSING_API_KEY' || err.message === 'INVALID_API_KEY') {
-      state.error = 'Invalid or missing Google Gemini API key. Please check your key in settings.';
+    const shouldPromptPersonalKey =
+      err.message === 'MISSING_API_KEY' ||
+      err.message === 'INVALID_API_KEY' ||
+      err.message === 'SERVER_KEY_FAILED' ||
+      (err.usedServerKey && err.message === 'QUOTA_EXCEEDED');
+
+    if (err.usedServerKey && shouldPromptPersonalKey) {
+      state.error = 'The built-in server Gemini API key is currently not working or reached its limit. You can optionally enter your own free Gemini API key below, or try the Sample AI Quizzes.';
+      openApiKeyModal({
+        message: 'The built-in server Gemini API key is unavailable right now. Enter your own free Gemini API key below to continue, or close this dialog to try a Sample AI Quiz.',
+        onSaved: () => {
+          state.error = null;
+          triggerQuizGeneration(container);
+        }
+      });
+    } else if (err.message === 'MISSING_API_KEY' || err.message === 'INVALID_API_KEY') {
+      state.error = 'Your Google Gemini API key could not be authenticated. Please check or update your key.';
       openApiKeyModal({
         message: 'Your Google Gemini API key could not be authenticated. Please verify or update it below.',
         onSaved: () => {
+          state.error = null;
           triggerQuizGeneration(container);
         }
       });
     } else if (err.message === 'QUOTA_EXCEEDED') {
-      state.error = 'Google Gemini rate limit / quota exceeded for this API key. You can try one of the Sample AI Quizzes below while you wait.';
+      state.error = 'Google Gemini rate limit / quota exceeded for this API key. You can wait a moment, use another personal key, or try one of the Sample AI Quizzes below.';
     } else {
-      state.error = err.message || 'Failed to generate quiz. Please check your internet connection and try again.';
+      state.error = err.details || err.message || 'Failed to generate quiz. Please check your internet connection and try again.';
     }
 
     renderCurrentView(container);

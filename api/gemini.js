@@ -139,6 +139,33 @@ async function readJsonBody(req) {
   });
 }
 
+async function discoverWorkingGeminiModel(apiKey, excludedModel = '') {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    const models = Array.isArray(data?.models) ? data.models : [];
+    const supported = models
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        typeof m.name === 'string' &&
+        m.name.includes('gemini')
+      )
+      .map(m => m.name.replace(/^models\//, ''))
+      .filter(id => id !== excludedModel && !id.includes('embedding') && !id.includes('tts') && !id.includes('image'));
+
+    if (supported.length === 0) return null;
+
+    for (const pref of ALLOWED_MODELS) {
+      if (pref !== excludedModel && supported.includes(pref)) return pref;
+    }
+    return supported.find(id => id.includes('flash')) || supported[0];
+  } catch (e) {
+    return null;
+  }
+}
+
 async function callGeminiEndpoint(model, apiKey, payload) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const response = await fetch(endpoint, {
@@ -207,9 +234,13 @@ module.exports = async function handler(req, res) {
   try {
     let { response, data } = await callGeminiEndpoint(activeModel, apiKey, payload);
 
-    if (!response.ok && response.status === 404 && activeModel !== FALLBACK_MODEL) {
-      activeModel = FALLBACK_MODEL;
-      ({ response, data } = await callGeminiEndpoint(activeModel, apiKey, payload));
+    if (!response.ok && response.status === 404) {
+      const discovered = await discoverWorkingGeminiModel(apiKey, activeModel);
+      const nextModel = discovered || (activeModel !== FALLBACK_MODEL ? FALLBACK_MODEL : null);
+      if (nextModel) {
+        activeModel = nextModel;
+        ({ response, data } = await callGeminiEndpoint(activeModel, apiKey, payload));
+      }
     }
 
     if (!response.ok) {

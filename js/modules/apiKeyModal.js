@@ -62,18 +62,18 @@ export function updateNavbarApiKeyStatus() {
   const desktopDot = document.getElementById('gemini-key-dot');
   const desktopLabel = document.getElementById('gemini-key-label');
   if (desktopDot) {
-    desktopDot.className = `w-2 h-2 rounded-full ${isConfigured ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
+    desktopDot.className = `w-2 h-2 rounded-full ${isConfigured ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'}`;
   }
   if (desktopLabel) {
-    desktopLabel.textContent = isConfigured ? 'Gemini AI' : 'Set Gemini Key';
+    desktopLabel.textContent = isConfigured ? 'Gemini AI' : 'AI Key (Optional)';
   }
 
   // Mobile badge
   const mobileStatus = document.getElementById('mobile-gemini-status');
   if (mobileStatus) {
-    mobileStatus.textContent = isConfigured ? 'Configured' : 'Not Set';
+    mobileStatus.textContent = isConfigured ? 'Active' : 'Optional';
     mobileStatus.className = `text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-      isConfigured ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+      isConfigured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
     }`;
   }
 }
@@ -120,15 +120,15 @@ export function openApiKeyModal(options = {}) {
             <div class="flex items-center gap-2">
               <h2 class="text-xl font-black text-white">Google Gemini AI Settings</h2>
               <span id="modal-key-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
-                isConfigured ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                isConfigured ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-slate-500/20 text-slate-200 border border-slate-400/30'
               }">
-                ${hasPersonalKey ? 'Personal Key Active' : hasServerKey ? 'Built-in Key Active' : 'Key Required'}
+                ${hasPersonalKey ? 'Personal Key Active' : hasServerKey ? 'Server AI Active' : 'Optional'}
               </span>
             </div>
             <p id="modal-key-subtitle" class="text-xs text-slate-300 mt-1">
               ${hasServerKey && !hasPersonalKey
-                ? 'Platform server key (.env) is active. Optionally override with your own personal key.'
-                : 'Provide your own free Google Gemini API key to generate intelligent financial quizzes.'}
+                ? 'Built-in server AI is active — no personal API key needed. Optionally add your own key below if needed.'
+                : 'Optional: FinSmart uses the built-in server AI when available. Add your own free key if the server key is not working.'}
             </p>
           </div>
         </div>
@@ -139,7 +139,7 @@ export function openApiKeyModal(options = {}) {
 
         <div id="modal-server-key-banner" class="${hasServerKey && !hasPersonalKey ? '' : 'hidden '}p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900 flex items-start gap-2.5">
           <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"></i>
-          <span><strong>Built-in Gemini AI Ready:</strong> A server-side key from <code class="bg-white px-1 py-0.5 rounded border border-emerald-200 font-mono text-[11px]">.env</code> is already active, so users don't need to create their own key. You can still paste a personal key below to override it.</span>
+          <span><strong>Built-in Gemini AI Ready:</strong> Setting up a personal key is optional — the server key is already active. You can still paste your own key below to override it anytime.</span>
         </div>
 
         ${options.message ? `
@@ -152,7 +152,7 @@ export function openApiKeyModal(options = {}) {
         <!-- API Key Input Section -->
         <div>
           <label for="input-gemini-key" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-            Google Gemini API Key <span id="modal-key-req-label">${hasServerKey ? '<span class="text-slate-400 font-normal normal-case">(Optional Override)</span>' : '<span class="text-rose-500">*</span>'}</span>
+            Personal Google Gemini API Key <span id="modal-key-req-label"><span class="text-slate-400 font-normal normal-case">(Optional — fallback if server key is unavailable)</span></span>
           </label>
           <div class="relative">
             <input 
@@ -298,13 +298,13 @@ export function openApiKeyModal(options = {}) {
     if (serverAvailable) {
       if (badge) {
         badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-        badge.textContent = 'Built-in Key Active';
+        badge.textContent = 'Server AI Active';
       }
       if (subtitle) {
-        subtitle.textContent = 'Platform server key (.env) is active. Optionally override with your own personal key.';
+        subtitle.textContent = 'Built-in server AI is active — no personal API key needed. Optionally add your own key below if needed.';
       }
       if (serverBanner) serverBanner.classList.remove('hidden');
-      if (reqLabel) reqLabel.innerHTML = '<span class="text-slate-400 font-normal normal-case">(Optional Override)</span>';
+      if (reqLabel) reqLabel.innerHTML = '<span class="text-slate-400 font-normal normal-case">(Optional — fallback if server key is unavailable)</span>';
     }
   });
 

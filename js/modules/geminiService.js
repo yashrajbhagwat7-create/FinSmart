@@ -112,6 +112,13 @@ export function hasServerGeminiKey() {
   return serverConfig.available;
 }
 
+export function markServerGeminiUnavailable() {
+  if (serverConfig.available) {
+    serverConfig.available = false;
+    dispatchKeyChangeEvent();
+  }
+}
+
 /**
  * Retrieve the user's personal saved Gemini API key from localStorage.
  */
@@ -470,16 +477,37 @@ Follow this exact JSON schema:
       errorDetails = response.statusText;
     }
 
-    if (errorCode === 'MISSING_SERVER_KEY') {
-      throw new Error('MISSING_API_KEY');
+    const usedServerKey = !personalKey;
+    const isAuthFailure =
+      errorCode === 'MISSING_SERVER_KEY' ||
+      response.status === 401 ||
+      response.status === 403 ||
+      (response.status === 400 && errorDetails.toLowerCase().includes('api key'));
+
+    if (usedServerKey && isAuthFailure) {
+      markServerGeminiUnavailable();
     }
-    if (response.status === 400 && errorDetails.toLowerCase().includes('api key not valid')) {
-      throw new Error('INVALID_API_KEY');
+
+    const makeErr = (code, fallbackMsg) => {
+      const err = new Error(code);
+      err.usedServerKey = usedServerKey;
+      err.details = errorDetails || fallbackMsg;
+      return err;
+    };
+
+    if (errorCode === 'MISSING_SERVER_KEY') {
+      throw makeErr('MISSING_API_KEY', 'Server Gemini API key is not configured.');
+    }
+    if (isAuthFailure) {
+      throw makeErr('INVALID_API_KEY', errorDetails || 'Gemini API key authentication failed.');
     }
     if (response.status === 429) {
-      throw new Error('QUOTA_EXCEEDED');
+      throw makeErr('QUOTA_EXCEEDED', errorDetails || 'Rate limit or quota exceeded.');
     }
-    throw new Error(`Google Gemini Error (${response.status}): ${errorDetails || 'Failed to generate quiz'}`);
+    throw makeErr(
+      usedServerKey ? 'SERVER_KEY_FAILED' : `Google Gemini Error (${response.status}): ${errorDetails || 'Failed to generate quiz'}`,
+      errorDetails || 'Failed to generate quiz'
+    );
   }
 
   const result = await response.json();
