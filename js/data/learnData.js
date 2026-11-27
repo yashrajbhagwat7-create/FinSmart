@@ -785,11 +785,11 @@ export const LEARN_TOPICS = [
         description: 'Official circulars, insurer claim settlement reports, and standardized health & life regulations.'
       },
       {
-        title: 'Zerodha Varsity — Personal Finance: Insurance Series',
-        source: 'Zerodha Varsity',
-        url: 'https://zerodha.com/varsity/chapter/insurance-overview/',
-        type: 'Chapter',
-        description: 'Practical Indian guide to choosing pure term life and zero-sub-limit health insurance policies.'
+        title: 'Ditto Insurance — Complete Health Insurance Buying Guide',
+        source: 'Ditto Insurance',
+        url: 'https://joinditto.in/health-insurance/',
+        type: 'Guide',
+        description: 'Practical Indian guide to avoiding room-rent caps, waiting periods, and sub-limits in health insurance.'
       },
       {
         title: 'Term Life Insurance — Pure Protection Mechanics',

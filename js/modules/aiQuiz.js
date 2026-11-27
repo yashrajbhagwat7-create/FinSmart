@@ -799,7 +799,7 @@ function renderQuizView(container) {
           ` : ''}
         </div>
 
-        <!-- Previous / Next Question / Finish Action -->
+        <!-- Previous / Skip / Next Question / Finish Action -->
         <div class="mt-8 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             ${state.currentQuestionIndex > 0 ? `
@@ -810,18 +810,28 @@ function renderQuizView(container) {
                 <i data-lucide="arrow-left" class="w-4 h-4"></i> Previous
               </button>
             ` : ''}
-            <span class="text-xs text-slate-500">
-              ${state.hasAnsweredCurrent ? 'Read explanation, then continue.' : 'Select an answer above.'}
+            <span id="ai-quiz-action-hint" class="text-xs text-slate-500">
+              ${state.hasAnsweredCurrent ? 'Read explanation, then continue.' : 'Select an answer or skip to continue.'}
             </span>
           </div>
 
-          <button 
-            type="button" 
-            id="btn-ai-quiz-next" 
-            class="${existingAnswer ? '' : 'hidden '}inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition transform hover:-translate-y-0.5 ml-auto">
-            <span>${state.currentQuestionIndex === total - 1 ? 'View Final Results' : 'Next Question'}</span>
-            <i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
+          <div class="flex items-center gap-2.5 ml-auto">
+            <button
+              type="button"
+              id="btn-ai-quiz-skip"
+              class="${existingAnswer ? 'hidden ' : ''}inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition">
+              <span>${state.currentQuestionIndex === total - 1 ? 'Skip & Finish' : 'Skip Question'}</span>
+              <i data-lucide="skip-forward" class="w-4 h-4"></i>
+            </button>
+
+            <button 
+              type="button" 
+              id="btn-ai-quiz-next" 
+              class="${existingAnswer ? '' : 'hidden '}inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition transform hover:-translate-y-0.5">
+              <span>${state.currentQuestionIndex === total - 1 ? 'View Final Results' : 'Next Question'}</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
 
       </div>
@@ -834,6 +844,8 @@ function renderQuizView(container) {
   const optionButtons = container.querySelectorAll('.ai-quiz-option-btn');
   const feedbackBox = container.querySelector('#ai-quiz-feedback-box');
   const nextBtn = container.querySelector('#btn-ai-quiz-next');
+  const skipBtn = container.querySelector('#btn-ai-quiz-skip');
+  const actionHint = container.querySelector('#ai-quiz-action-hint');
   const prevBtn = container.querySelector('#btn-ai-quiz-prev');
   const backGenBtn = container.querySelector('#btn-ai-quiz-back-generator');
 
@@ -905,17 +917,22 @@ function renderQuizView(container) {
       }
 
       feedbackBox.classList.remove('hidden');
+      skipBtn?.classList.add('hidden');
       nextBtn.classList.remove('hidden');
+      if (actionHint) actionHint.textContent = 'Read explanation, then continue.';
       if (window.lucide) window.lucide.createIcons();
     });
   });
 
-  nextBtn?.addEventListener('click', () => {
+  const advanceToNext = () => {
     state.currentQuestionIndex++;
     state.hasAnsweredCurrent = false;
     renderCurrentView(container);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  };
+
+  skipBtn?.addEventListener('click', advanceToNext);
+  nextBtn?.addEventListener('click', advanceToNext);
 }
 
 // ============================================================================
@@ -924,8 +941,10 @@ function renderQuizView(container) {
 
 function renderResultsView(container) {
   const total = state.questions.length;
-  const correctCount = state.userAnswers.filter(a => a && a.isCorrect).length;
-  const percentage = Math.round((correctCount / total) * 100);
+  const answeredCount = state.questions.filter((_, idx) => Boolean(state.userAnswers[idx])).length;
+  const skippedCount = total - answeredCount;
+  const correctCount = state.questions.filter((_, idx) => Boolean(state.userAnswers[idx]?.isCorrect)).length;
+  const percentage = Math.round((correctCount / (total || 1)) * 100);
 
   let title = 'Good Effort!';
   let color = 'text-amber-500';
@@ -968,7 +987,7 @@ function renderResultsView(container) {
             ${correctCount} <span class="text-3xl sm:text-4xl text-slate-300 font-semibold">/ ${total}</span>
           </div>
           <div class="text-sm font-bold text-slate-600 mt-2">
-            Final Accuracy: ${percentage}%
+            Final Accuracy: ${percentage}%${skippedCount > 0 ? ` • ${answeredCount} Answered, ${skippedCount} Skipped` : ''}
           </div>
         </div>
 
@@ -1022,29 +1041,43 @@ function renderResultsView(container) {
         </h3>
 
         <div class="space-y-6">
-          ${state.userAnswers.map((ans, idx) => `
-            <div class="p-5 rounded-2xl border ${ans.isCorrect ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40'}">
+          ${state.questions.map((q, idx) => {
+            const ans = state.userAnswers[idx] || null;
+            const isSkipped = !ans;
+            const cardStyle = isSkipped
+              ? 'border-slate-200 bg-slate-50/60'
+              : ans.isCorrect
+                ? 'border-emerald-200 bg-emerald-50/40'
+                : 'border-rose-200 bg-rose-50/40';
+            const badgeStyle = isSkipped
+              ? 'bg-slate-200 text-slate-700'
+              : ans.isCorrect
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-rose-100 text-rose-800';
+            const badgeIcon = isSkipped ? 'skip-forward' : ans.isCorrect ? 'check' : 'x';
+            const badgeText = isSkipped ? 'Skipped' : ans.isCorrect ? 'Correct' : 'Incorrect';
+
+            return `
+            <div class="p-5 rounded-2xl border ${cardStyle}">
               <div class="flex items-start justify-between gap-3 mb-2">
                 <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Question ${idx + 1}
                 </span>
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                  ans.isCorrect ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                }">
-                  <i data-lucide="${ans.isCorrect ? 'check' : 'x'}" class="w-3.5 h-3.5"></i>
-                  ${ans.isCorrect ? 'Correct' : 'Incorrect'}
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeStyle}">
+                  <i data-lucide="${badgeIcon}" class="w-3.5 h-3.5"></i>
+                  ${badgeText}
                 </span>
               </div>
 
               <h4 class="text-sm sm:text-base font-bold text-slate-900 mb-3">
-                ${ans.question}
+                ${q.question}
               </h4>
 
               <!-- Options summary -->
               <div class="space-y-1.5 mb-3 text-xs sm:text-sm">
-                ${ans.options.map((opt, optIdx) => {
-                  const isUserPick = optIdx === ans.selectedIdx;
-                  const isActualCorrect = optIdx === ans.correctIndex;
+                ${q.options.map((opt, optIdx) => {
+                  const isUserPick = ans && optIdx === ans.selectedIdx;
+                  const isActualCorrect = optIdx === q.correctIndex;
 
                   let optClass = 'text-slate-600 border-transparent';
                   let icon = '';
@@ -1069,10 +1102,11 @@ function renderResultsView(container) {
               <!-- Gemini Explanation -->
               <div class="mt-3 pt-3 border-t border-slate-200/60 text-xs sm:text-sm text-slate-700 leading-relaxed">
                 <strong class="font-bold text-slate-900 block mb-0.5">Gemini AI Explanation:</strong>
-                ${ans.explanation}
+                ${q.explanation}
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       </div>
 

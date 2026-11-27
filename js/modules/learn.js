@@ -253,7 +253,7 @@ function getSourceBadgeClass(source = '') {
     return 'bg-sky-100 text-sky-900 border-sky-200';
   }
   if (s.includes('amfi') || s.includes('mutual funds')) return 'bg-teal-100 text-teal-900 border-teal-200';
-  if (s.includes('varsity') || s.includes('khan academy')) return 'bg-indigo-100 text-indigo-900 border-indigo-200';
+  if (s.includes('varsity') || s.includes('khan academy') || s.includes('ditto')) return 'bg-indigo-100 text-indigo-900 border-indigo-200';
   if (s.includes('corporate finance institute') || s.includes('cfi')) return 'bg-emerald-100 text-emerald-900 border-emerald-200';
   return 'bg-slate-100 text-slate-800 border-slate-200';
 }
