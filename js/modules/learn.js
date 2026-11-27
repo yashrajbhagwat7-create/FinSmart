@@ -1,9 +1,9 @@
 /**
  * FinSmart Financial Education Learning Hub
- * Displays 10 comprehensive GeeksforGeeks-style educational modules with:
+ * Displays 10 comprehensive deep-dive educational modules with:
  * - Multi-section deep dives, formulas, comparison tables & callouts
  * - Real-world Indian Rupee (₹) case studies & essential vocabulary
- * - Curated external articles & official regulatory links (GFG, RBI, SEBI, AMFI, IRDAI, Varsity)
+ * - Curated external articles & official regulatory links (RBI, SEBI, AMFI, IRDAI, Income Tax India, EPFO, PFRDA, Varsity, CFI, Khan Academy)
  * - Multi-question interactive comprehension quizzes synced to Supabase
  */
 
@@ -249,12 +249,12 @@ function escapeHtml(str) {
 
 function getSourceBadgeClass(source = '') {
   const s = source.toLowerCase();
-  if (s.includes('geeksforgeeks')) return 'bg-emerald-100 text-emerald-900 border-emerald-200';
-  if (s.includes('rbi') || s.includes('sebi') || s.includes('irdai') || s.includes('income tax') || s.includes('ncfe')) {
+  if (s.includes('rbi') || s.includes('sebi') || s.includes('irdai') || s.includes('income tax') || s.includes('ncfe') || s.includes('epfo') || s.includes('india post') || s.includes('pfrda') || s.includes('nps trust')) {
     return 'bg-sky-100 text-sky-900 border-sky-200';
   }
   if (s.includes('amfi') || s.includes('mutual funds')) return 'bg-teal-100 text-teal-900 border-teal-200';
-  if (s.includes('varsity')) return 'bg-indigo-100 text-indigo-900 border-indigo-200';
+  if (s.includes('varsity') || s.includes('khan academy')) return 'bg-indigo-100 text-indigo-900 border-indigo-200';
+  if (s.includes('corporate finance institute') || s.includes('cfi')) return 'bg-emerald-100 text-emerald-900 border-emerald-200';
   return 'bg-slate-100 text-slate-800 border-slate-200';
 }
 
@@ -352,7 +352,7 @@ function renderDeepSection(sec) {
 }
 
 /**
- * Interactive Modal for in-depth GeeksforGeeks-style educational topic study
+ * Interactive Modal for in-depth educational topic study
  */
 export function openLearnTopicModal(topic) {
   let modalContainer = document.getElementById('learn-modal-backdrop');
@@ -393,7 +393,7 @@ export function openLearnTopicModal(topic) {
           </button>
         </div>
 
-        <!-- Quick-Jump Article TOC Strip (GeeksforGeeks style) -->
+        <!-- Quick-Jump Article TOC Strip -->
         <div class="flex items-center gap-1.5 overflow-x-auto pt-3 mt-3 border-t border-slate-100 scrollbar-none text-[11px] font-semibold">
           <button type="button" data-jump="#learn-sec-overview" class="learn-toc-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 transition">Overview</button>
           ${topic.sections?.length ? `<button type="button" data-jump="#learn-sec-deepdive" class="learn-toc-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 transition">Deep Dive</button>` : ''}
@@ -491,7 +491,7 @@ export function openLearnTopicModal(topic) {
           </ul>
         </div>
 
-        <!-- Curated External Articles & Official Resources (GeeksforGeeks style) -->
+        <!-- Curated External Articles & Official Resources -->
         ${topic.resources?.length ? `
           <div id="learn-sec-resources" class="bg-slate-50 rounded-2xl p-5 sm:p-6 border border-slate-200">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">

@@ -48,6 +48,7 @@ let state = {
   hasAnsweredCurrent: false,
   hasRecordedAttempt: false,
   isSampleQuiz: false,
+  generationId: 0,
   error: null
 };
 
@@ -556,6 +557,7 @@ function attachGeneratorListeners(container) {
  * Triggers the Gemini API quiz generation workflow.
  */
 async function triggerQuizGeneration(container) {
+  const currentGenId = ++state.generationId;
   state.error = null;
   state.view = 'loading';
   renderCurrentView(container);
@@ -569,6 +571,10 @@ async function triggerQuizGeneration(container) {
       customNotes: state.customNotes
     });
 
+    if (currentGenId !== state.generationId || state.view !== 'loading') {
+      return;
+    }
+
     state.questions = generatedQuestions;
     state.isSampleQuiz = false;
     state.currentQuestionIndex = 0;
@@ -579,6 +585,9 @@ async function triggerQuizGeneration(container) {
     renderCurrentView(container);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) {
+    if (currentGenId !== state.generationId || state.view !== 'loading') {
+      return;
+    }
     console.error('Quiz generation failure:', err);
     state.view = 'generator';
 
@@ -651,10 +660,24 @@ function renderLoadingView(container) {
       <p class="text-slate-400 text-xs mt-6">
         Target: ${state.difficulty} • ${state.questionCount} Questions • Indian Context (₹)
       </p>
+
+      <button
+        type="button"
+        id="btn-cancel-ai-loading"
+        class="mt-6 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Quiz Settings
+      </button>
     </div>
   `;
 
   container.innerHTML = html;
+
+  container.querySelector('#btn-cancel-ai-loading')?.addEventListener('click', () => {
+    state.generationId++;
+    state.view = 'generator';
+    renderCurrentView(container);
+    if (window.lucide) window.lucide.createIcons();
+  });
 }
 
 // ============================================================================
@@ -671,11 +694,26 @@ function renderQuizView(container) {
   }
 
   const q = state.questions[state.currentQuestionIndex];
+  const existingAnswer = state.userAnswers[state.currentQuestionIndex] || null;
+  state.hasAnsweredCurrent = Boolean(existingAnswer);
   const progressPercent = Math.round(((state.currentQuestionIndex) / total) * 100);
 
   const html = `
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 animate-fade-in">
       
+      <!-- Top Back Navigation Bar -->
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <button
+          type="button"
+          id="btn-ai-quiz-back-generator"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold shadow-2xs transition">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Generator
+        </button>
+        <span class="text-xs text-slate-500 font-medium">
+          Change topic, difficulty, or exit anytime
+        </span>
+      </div>
+
       <!-- Quiz Status Header -->
       <div class="bg-navy-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl mb-6 relative overflow-hidden border border-navy-800">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -719,33 +757,68 @@ function renderQuizView(container) {
 
         <!-- Options List -->
         <div class="space-y-3" id="ai-quiz-options-list">
-          ${q.options.map((opt, idx) => `
+          ${q.options.map((opt, idx) => {
+            let btnClasses = 'border-slate-200 hover:border-emerald-500/60 bg-white hover:bg-slate-50 text-slate-800';
+            if (existingAnswer) {
+              if (idx === existingAnswer.selectedIdx && existingAnswer.isCorrect) {
+                btnClasses = 'pointer-events-none bg-emerald-50 border-emerald-600 ring-2 ring-emerald-600/30 text-emerald-950';
+              } else if (idx === existingAnswer.selectedIdx && !existingAnswer.isCorrect) {
+                btnClasses = 'pointer-events-none bg-rose-50 border-rose-500 ring-2 ring-rose-500/30 text-rose-950';
+              } else if (idx === q.correctIndex) {
+                btnClasses = 'pointer-events-none bg-emerald-50 border-emerald-500 text-emerald-950';
+              } else {
+                btnClasses = 'pointer-events-none opacity-60 border-slate-200 bg-white text-slate-800';
+              }
+            }
+            return `
             <button 
               type="button" 
-              class="ai-quiz-option-btn w-full text-left p-4 rounded-2xl border border-slate-200 hover:border-emerald-500/60 bg-white hover:bg-slate-50 text-slate-800 text-sm sm:text-base font-medium transition flex items-center justify-between gap-3 group"
+              class="ai-quiz-option-btn w-full text-left p-4 rounded-2xl border ${btnClasses} text-sm sm:text-base font-medium transition flex items-center justify-between gap-3 group"
               data-idx="${idx}">
               <span class="leading-relaxed">${opt}</span>
               <span class="w-7 h-7 rounded-full border border-slate-300 group-hover:border-emerald-500 flex items-center justify-center shrink-0 text-xs font-bold text-slate-500 group-hover:text-emerald-700 transition">
                 ${String.fromCharCode(65 + idx)}
               </span>
             </button>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
 
         <!-- Explanation Feedback Box -->
-        <div id="ai-quiz-feedback-box" class="mt-6 p-5 rounded-2xl hidden leading-relaxed text-sm animate-fade-in">
+        <div id="ai-quiz-feedback-box" class="${existingAnswer
+          ? (existingAnswer.isCorrect
+            ? 'mt-6 p-5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 leading-relaxed text-sm animate-fade-in'
+            : 'mt-6 p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-950 leading-relaxed text-sm animate-fade-in')
+          : 'mt-6 p-5 rounded-2xl hidden leading-relaxed text-sm animate-fade-in'}">
+          ${existingAnswer ? `
+            <div class="flex items-center gap-2 font-black ${existingAnswer.isCorrect ? 'text-emerald-800' : 'text-rose-800'} mb-1.5 text-base">
+              <i data-lucide="${existingAnswer.isCorrect ? 'check-circle' : 'x-circle'}" class="w-5 h-5 ${existingAnswer.isCorrect ? 'text-emerald-600' : 'text-rose-600'}"></i>
+              ${existingAnswer.isCorrect ? 'Correct!' : 'Not Quite Right'}
+            </div>
+            <p class="text-slate-800 text-xs sm:text-sm leading-relaxed">${q.explanation}</p>
+          ` : ''}
         </div>
 
-        <!-- Next Question / Finish Action -->
-        <div class="mt-8 pt-5 border-t border-slate-100 flex items-center justify-between">
-          <span class="text-xs text-slate-500">
-            ${state.hasAnsweredCurrent ? 'Read explanation, then continue.' : 'Select an answer above.'}
-          </span>
+        <!-- Previous / Next Question / Finish Action -->
+        <div class="mt-8 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            ${state.currentQuestionIndex > 0 ? `
+              <button
+                type="button"
+                id="btn-ai-quiz-prev"
+                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Previous
+              </button>
+            ` : ''}
+            <span class="text-xs text-slate-500">
+              ${state.hasAnsweredCurrent ? 'Read explanation, then continue.' : 'Select an answer above.'}
+            </span>
+          </div>
 
           <button 
             type="button" 
             id="btn-ai-quiz-next" 
-            class="hidden inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition transform hover:-translate-y-0.5">
+            class="${existingAnswer ? '' : 'hidden '}inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition transform hover:-translate-y-0.5 ml-auto">
             <span>${state.currentQuestionIndex === total - 1 ? 'View Final Results' : 'Next Question'}</span>
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
@@ -761,6 +834,22 @@ function renderQuizView(container) {
   const optionButtons = container.querySelectorAll('.ai-quiz-option-btn');
   const feedbackBox = container.querySelector('#ai-quiz-feedback-box');
   const nextBtn = container.querySelector('#btn-ai-quiz-next');
+  const prevBtn = container.querySelector('#btn-ai-quiz-prev');
+  const backGenBtn = container.querySelector('#btn-ai-quiz-back-generator');
+
+  backGenBtn?.addEventListener('click', () => {
+    state.view = 'generator';
+    renderCurrentView(container);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  prevBtn?.addEventListener('click', () => {
+    if (state.currentQuestionIndex > 0) {
+      state.currentQuestionIndex--;
+      renderCurrentView(container);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
 
   optionButtons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -770,7 +859,7 @@ function renderQuizView(container) {
       const selectedIdx = parseInt(btn.getAttribute('data-idx'), 10);
       const isCorrect = selectedIdx === q.correctIndex;
 
-      state.userAnswers.push({
+      state.userAnswers[state.currentQuestionIndex] = {
         questionId: q.id,
         question: q.question,
         topic: q.topic,
@@ -779,7 +868,7 @@ function renderQuizView(container) {
         correctIndex: q.correctIndex,
         isCorrect,
         explanation: q.explanation
-      });
+      };
 
       // Disable all option clicks
       optionButtons.forEach(b => {
@@ -824,7 +913,7 @@ function renderQuizView(container) {
   nextBtn?.addEventListener('click', () => {
     state.currentQuestionIndex++;
     state.hasAnsweredCurrent = false;
-    renderQuizView(container);
+    renderCurrentView(container);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 }
@@ -835,7 +924,7 @@ function renderQuizView(container) {
 
 function renderResultsView(container) {
   const total = state.questions.length;
-  const correctCount = state.userAnswers.filter(a => a.isCorrect).length;
+  const correctCount = state.userAnswers.filter(a => a && a.isCorrect).length;
   const percentage = Math.round((correctCount / total) * 100);
 
   let title = 'Good Effort!';

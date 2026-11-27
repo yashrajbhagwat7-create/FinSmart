@@ -1,10 +1,10 @@
 /**
  * FinSmart Financial Education Learning Modules
- * 10 comprehensive, GeeksforGeeks-style deep-dive guides featuring:
+ * 10 comprehensive deep-dive guides featuring:
  * - Structured multi-section explanations, formulas, comparison tables & callouts
  * - Real-world Indian Rupee (₹) case studies
  * - Expanded essential vocabulary & actionable steps
- * - Verified external articles & official regulatory guides (GeeksforGeeks, RBI, SEBI, AMFI, IRDAI, Zerodha Varsity, Income Tax India, Khan Academy)
+ * - Verified external references from official regulators & trusted educational portals (RBI, SEBI, AMFI, IRDAI, Income Tax India, EPFO, PFRDA/NPS Trust, India Post, NCFE, Zerodha Varsity, CFI, Khan Academy)
  * - Multi-question interactive comprehension checks
  */
 
@@ -114,11 +114,18 @@ export const LEARN_TOPICS = [
         description: 'Joint financial literacy initiative by RBI, SEBI, IRDAI, and PFRDA with youth money-management handbooks.'
       },
       {
-        title: 'Inflation: Meaning, Causes & Purchasing Power Impact',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/what-is-inflation-definition-causes-examples/',
-        type: 'Article',
-        description: 'Understand why untracked cash loses purchasing power over time and why budgets must adapt to rising prices.'
+        title: 'Zero-Based Budgeting — Methodology, Steps & Advantages',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/fpa/zero-based-budgeting/',
+        type: 'Reference Guide',
+        description: 'Detailed framework for justifying and allocating every unit of cash flow from zero each cycle.'
+      },
+      {
+        title: 'Inflation — Causes, Measurement & Purchasing Power',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/economics/inflation/',
+        type: 'Reference Guide',
+        description: 'Understand how inflation erodes untracked cash and why budgets must adjust for rising prices.'
       }
     ],
     miniQuiz: {
@@ -231,32 +238,39 @@ export const LEARN_TOPICS = [
     ],
     resources: [
       {
-        title: 'Post Office Saving Schemes — Features, Advantages & Documents',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/post-office-saving-schemes-schemes-advantages-and-documents/',
-        type: 'Article',
-        description: 'Breakdown of sovereign-backed Indian Post Office schemes including PPF, RD, MIS, and Senior Citizen Savings.'
+        title: 'India Post Small Savings Schemes (PPF, NSC, RD, SSY)',
+        source: 'India Post (Govt. of India)',
+        url: 'https://www.indiapost.gov.in/',
+        type: 'Official Portal',
+        description: 'Official Department of Posts portal covering sovereign-backed small savings, recurring deposits, and NSC rules.'
       },
       {
-        title: 'National Savings Certificate (NSC) — Complete Guide',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/national-savings-certificate-nsc-a-complete-guide/',
-        type: 'Article',
-        description: 'Eligibility, compounding structure, lock-in period, and tax treatment of NSC fixed-income certificates.'
+        title: 'Employees’ Provident Fund Organisation (EPFO) Member Portal',
+        source: 'EPFO India',
+        url: 'https://www.epfo.gov.in/',
+        type: 'Official Portal',
+        description: 'Official Ministry of Labour & Employment portal for EPF contributions, interest rates, UAN passbooks, and withdrawals.'
       },
       {
-        title: 'Employees’ Provident Fund (EPF) — Complete Guide',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/employees-provident-fund-epf-a-complete-guide/',
-        type: 'Article',
-        description: 'How salaried employer/employee contributions, tax exemption, and compounding work in EPF.'
+        title: 'Public Provident Fund (PPF) — Rules, Tenure & Tax Status',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Public_Provident_Fund_(India)',
+        type: 'Encyclopedia',
+        description: 'Detailed reference on India’s 15-year sovereign EEE savings vehicle, annual limits, and partial withdrawal rules.'
+      },
+      {
+        title: 'Sinking Fund Mechanics & Applications',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Sinking_fund',
+        type: 'Encyclopedia',
+        description: 'How sinking funds systematically accumulate reserves for predictable future liabilities without borrowing.'
       },
       {
         title: 'RBI Financial Education Portal',
         source: 'Reserve Bank of India (RBI)',
         url: 'https://www.rbi.org.in/financialeducation/',
         type: 'Official Guide',
-        description: 'RBI consumer literacy booklets on safe banking habits, deposits, and deposit protection.'
+        description: 'RBI consumer literacy booklets on safe banking habits, deposits, and DICGC deposit protection.'
       }
     ],
     miniQuiz: {
@@ -370,25 +384,32 @@ export const LEARN_TOPICS = [
         description: 'Free 30+ chapter Indian personal finance series covering NAV, factsheets, equity/debt categories, and portfolio construction.'
       },
       {
-        title: 'Investment Basics: How It Works, Types & Examples',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/investment-basics-works-types-examples/',
-        type: 'Article',
-        description: 'Structured guide to asset classes, risk-return trade-offs, and foundational investment principles.'
-      },
-      {
-        title: 'Systematic Investment Plan (SIP) — Meaning, Benefits & Working',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/systematic-investment-plan-sip-meaning-benefits-and-how-it-works/',
-        type: 'Article',
-        description: 'Detailed explanation of SIP mechanics, step-up SIPs, rupee cost averaging, and compounding.'
+        title: 'What Is a Mutual Fund? — Beginner Guide',
+        source: 'AMFI (Mutual Funds Sahi Hai)',
+        url: 'https://www.mutualfundssahihai.com/en/what-is-a-mutual-fund',
+        type: 'Official Guide',
+        description: 'AMFI’s official overview of pooled investing, SEBI oversight, NAV pricing, and risk diversification.'
       },
       {
         title: 'What Is a SIP? — Official Investor Awareness Guide',
         source: 'AMFI (Mutual Funds Sahi Hai)',
         url: 'https://www.mutualfundssahihai.com/en/what-is-sip',
         type: 'Official Guide',
-        description: 'AMFI’s official beginner guide to starting KYC-compliant SIPs and matching schemes to goals.'
+        description: 'AMFI’s official beginner guide to starting KYC-compliant SIPs and rupee cost averaging.'
+      },
+      {
+        title: 'What Are Index Funds? — Passive Investing Guide',
+        source: 'AMFI (Mutual Funds Sahi Hai)',
+        url: 'https://www.mutualfundssahihai.com/en/what-are-index-funds',
+        type: 'Official Guide',
+        description: 'How passive index funds track benchmarks like Nifty 50 and Sensex at low expense ratios.'
+      },
+      {
+        title: 'Mutual Funds Structure, Categories & Risks',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/capital_markets/mutual-funds/',
+        type: 'Reference Guide',
+        description: 'Deep-dive into open-ended funds, expense ratios, active vs. passive management, and portfolio roles.'
       },
       {
         title: 'SEBI Investor Education Portal',
@@ -497,25 +518,25 @@ export const LEARN_TOPICS = [
     ],
     resources: [
       {
-        title: 'CIBIL — Full Form, Importance, Benefits & Score Factors',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/cibil-full-form-importance-benefits-and-factors/',
-        type: 'Article',
-        description: 'Complete overview of how CIBIL scores are calculated, ideal score tiers, and actionable improvement habits.'
+        title: 'Credit Score — Weighting Factors, Tiers & Improvement',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/wealth-management/credit-score/',
+        type: 'Reference Guide',
+        description: 'How credit scoring models weigh payment history, utilization ratio, credit age, and hard inquiries.'
       },
       {
-        title: 'How Credit Cards Work: Types, Eligibility & Advantages',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/credit-card-work-types-eligibility-documents-required-advantages/',
-        type: 'Article',
-        description: 'Billing cycles, grace periods, interest mechanics, and fee structures explained clearly.'
+        title: 'Credit Cards — Billing Cycles, Grace Periods & Interest',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Credit_card',
+        type: 'Encyclopedia',
+        description: 'Detailed mechanics of revolving credit, grace periods, interest accrual, and merchant processing.'
       },
       {
-        title: 'Difference Between Credit Card and Debit Card',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/difference-between-credit-card-and-debit-card/',
-        type: 'Comparison',
-        description: 'Side-by-side comparison of liability, interest, credit-building impact, and spending discipline.'
+        title: 'Credit Score Frameworks & Consumer Rights',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Credit_score',
+        type: 'Encyclopedia',
+        description: 'Overview of credit bureaus, credit scoring ranges, and how borrowing behavior shapes loan pricing.'
       },
       {
         title: 'RBI For Common Person — Banking & Cardholder Guidelines',
@@ -628,25 +649,25 @@ export const LEARN_TOPICS = [
     ],
     resources: [
       {
-        title: 'What Is a Personal Loan? — Eligibility, Interest & Risks',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/what-is-a-personal-loan/',
-        type: 'Article',
-        description: 'How unsecured personal loans work, interest considerations, and when to avoid borrowing.'
+        title: 'Loan Amortization Schedules & Principal vs. Interest Breakdown',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/commercial-lending/amortization-calculator-excel/',
+        type: 'Reference Guide',
+        description: 'Step-by-step explanation of reducing-balance amortization schedules and early prepayment math.'
       },
       {
-        title: 'Payday & High-Cost Short-Term Loans — How They Work & Traps',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/what-is-payday-loan-and-how-it-works/',
-        type: 'Article',
-        description: 'Understanding predatory short-term loan fees, rollovers, and high-APR debt spirals.'
+        title: 'Debt-to-Income (DTI) Ratio — Benchmarks & Risk Limits',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/commercial-lending/debt-to-income-ratio/',
+        type: 'Reference Guide',
+        description: 'How lenders evaluate monthly EMI obligations against gross/net income and safe household ceilings.'
       },
       {
-        title: 'Secured Loans (Home Equity) — Mechanics & Requirements',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/home-equity-loan-meaning-works-requirement/',
-        type: 'Article',
-        description: 'How collateralized lending differs from unsecured borrowing in cost, eligibility, and risk.'
+        title: 'Amortization Math & Loan Schedules',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Amortization_calculator',
+        type: 'Encyclopedia',
+        description: 'Mathematical derivation of fixed-EMI schedules and how extra principal payments shorten tenure.'
       },
       {
         title: 'RBI For Common Person — Fair Lending & Borrower Rights',
@@ -750,32 +771,39 @@ export const LEARN_TOPICS = [
     ],
     resources: [
       {
-        title: 'Insurance: Meaning, Functions & Role in Risk Management',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/business-studies/what-is-insurance-functions-of-insurance/',
-        type: 'Article',
-        description: 'Foundational concepts of risk pooling, protection, certainty, and economic functions of insurance.'
-      },
-      {
-        title: '7 Core Principles of Insurance Explained',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/business-studies/principles-of-insurance/',
-        type: 'Article',
-        description: 'Understand Utmost Good Faith, Insurable Interest, Indemnity, Subrogation, and Proximate Cause.'
-      },
-      {
-        title: 'Life vs General Insurance Policies Compared',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/business-studies/difference-between-life-marine-and-fire-insurance/',
-        type: 'Comparison',
-        description: 'Structural differences between life coverage contracts and indemnity-based general insurance.'
-      },
-      {
         title: 'IRDAI Policyholder Protection Portal',
         source: 'IRDAI Policyholder Portal',
         url: 'https://policyholder.gov.in/',
         type: 'Official Guide',
         description: 'Official Indian regulator guide to policyholder rights, claim processes, free-look periods, and Bima Bharosa grievance redressal.'
+      },
+      {
+        title: 'Insurance Regulatory and Development Authority of India (IRDAI)',
+        source: 'IRDAI India',
+        url: 'https://www.irdai.gov.in/',
+        type: 'Regulator Portal',
+        description: 'Official circulars, insurer claim settlement reports, and standardized health & life regulations.'
+      },
+      {
+        title: 'Zerodha Varsity — Personal Finance: Insurance Series',
+        source: 'Zerodha Varsity',
+        url: 'https://zerodha.com/varsity/chapter/insurance-overview/',
+        type: 'Chapter',
+        description: 'Practical Indian guide to choosing pure term life and zero-sub-limit health insurance policies.'
+      },
+      {
+        title: 'Term Life Insurance — Pure Protection Mechanics',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Term_life_insurance',
+        type: 'Encyclopedia',
+        description: 'How pure term coverage separates death protection from expensive endowment or savings riders.'
+      },
+      {
+        title: 'Health Insurance — Deductibles, Copays & Risk Pooling',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Health_insurance',
+        type: 'Encyclopedia',
+        description: 'Core health coverage mechanics including deductibles, coinsurance, waiting periods, and exclusions.'
       }
     ],
     miniQuiz: {
@@ -882,39 +910,39 @@ export const LEARN_TOPICS = [
     ],
     resources: [
       {
-        title: 'Income Tax in India — Overview, Slabs & Concepts',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/income-tax/',
-        type: 'Article',
-        description: 'Structured guide to Indian income tax heads, assessment vs. financial year, and exemptions.'
-      },
-      {
-        title: 'Taxes: Meaning, Types, Calculation & How to File',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/taxes-meaning-types-calculation-how-to-file/',
-        type: 'Article',
-        description: 'Clear breakdown of direct vs. indirect taxes, tax calculation steps, and ITR filing workflow.'
-      },
-      {
-        title: 'ELSS Mutual Funds (Section 80C) — A Complete Guide',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/equity-linked-saving-schemes-elss-a-complete-guide/',
-        type: 'Article',
-        description: 'How ELSS combines 3-year tax-saving liquidity with long-term equity wealth creation.'
-      },
-      {
-        title: 'National Pension System (NPS) — Complete Guide',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/national-pension-scheme-nps-a-complete-guide/',
-        type: 'Article',
-        description: 'Tier-1 vs Tier-2 accounts, equity-debt auto-choice, and Section 80CCD tax deductions explained.'
-      },
-      {
         title: 'Income Tax Department Official e-Filing Portal',
         source: 'Income Tax India',
         url: 'https://www.incometax.gov.in/iec/foportal/',
         type: 'Official Portal',
-        description: 'Official Government of India portal for tax calculators, AIS verification, and free ITR filing.'
+        description: 'Official Government of India portal for tax calculators, Old vs. New Regime comparisons, AIS verification, and ITR filing.'
+      },
+      {
+        title: 'National Pension System (NPS) Trust Official Portal',
+        source: 'NPS Trust (PFRDA)',
+        url: 'https://www.npstrust.org.in/',
+        type: 'Official Portal',
+        description: 'Official NPS scheme returns, pension calculators, and Section 80CCD(1B) / 80CCD(2) retirement tax rules.'
+      },
+      {
+        title: 'Pension Fund Regulatory and Development Authority (PFRDA)',
+        source: 'PFRDA India',
+        url: 'https://www.pfrda.org.in/',
+        type: 'Regulator Portal',
+        description: 'Official statutory pension regulator publishing Tier-1 / Tier-2 rules and subscriber protection circulars.'
+      },
+      {
+        title: 'Income Tax in India — Regimes, Deductions & Capital Gains',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Income_tax_in_India',
+        type: 'Encyclopedia',
+        description: 'Comprehensive overview of Indian tax slabs, Section 80C/80D deductions, TDS, and STCG/LTCG rules.'
+      },
+      {
+        title: 'Equity Linked Savings Scheme (ELSS) — Section 80C Guide',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Equity_Linked_Savings_Scheme',
+        type: 'Encyclopedia',
+        description: 'How ELSS mutual funds combine the shortest 3-year 80C lock-in with diversified equity compounding.'
       }
     ],
     miniQuiz: {
@@ -1018,18 +1046,11 @@ export const LEARN_TOPICS = [
     ],
     resources: [
       {
-        title: 'Liquid Mutual Funds — Features, Suitability, Pros & Cons',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/liquid-mutual-fund-features-suitability-advantages-and-disadvantages/',
-        type: 'Article',
-        description: 'How liquid funds work, exit loads (graded 7-day exit load), taxation, and why they fit emergency reserves.'
-      },
-      {
         title: 'What Are Liquid Funds? — Official Investor Guide',
         source: 'AMFI (Mutual Funds Sahi Hai)',
         url: 'https://www.mutualfundssahihai.com/en/what-are-liquid-funds',
         type: 'Official Guide',
-        description: 'AMFI’s beginner explanation of parking short-term cash safely in liquid mutual funds.'
+        description: 'AMFI’s official guide to parking emergency reserves safely in low-volatility liquid mutual funds.'
       },
       {
         title: 'What Are Debt Funds? — Fixed-Income Risk & Liquidity',
@@ -1037,6 +1058,13 @@ export const LEARN_TOPICS = [
         url: 'https://www.mutualfundssahihai.com/en/what-are-debt-funds',
         type: 'Official Guide',
         description: 'Understand overnight, liquid, and short-duration debt funds for capital preservation.'
+      },
+      {
+        title: 'Emergency Fund Sizing & Liquidity Best Practices',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Emergency_fund',
+        type: 'Encyclopedia',
+        description: 'Principles for sizing 3–12 month buffers and separating crisis cash from market volatility.'
       },
       {
         title: 'NCFE Financial Literacy Resources',
@@ -1143,18 +1171,25 @@ export const LEARN_TOPICS = [
     ],
     resources: [
       {
-        title: 'Compound Interest Formula — Derivation & Solved Examples',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/maths/compound-interest-formula/',
-        type: 'Article',
-        description: 'Step-by-step mathematical formula, quarterly/monthly compounding variations, and worked numerical examples.'
+        title: 'Compound Interest — Formula, Frequency & Exponential Growth',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/wealth-management/compound-interest/',
+        type: 'Reference Guide',
+        description: 'Detailed mathematical breakdown of compounding frequency, time-value leverage, and solved examples.'
       },
       {
-        title: 'CAGR (Compound Annual Growth Rate) — Formula, Calculation & Uses',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/compound-annual-growth-rate-cagr-formula-calculation-uses/',
-        type: 'Article',
-        description: 'How investors calculate CAGR to compare mutual funds, FDs, and real estate fairly across periods.'
+        title: 'CAGR (Compound Annual Growth Rate) — Formula & Calculator',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/financial-modeling/cagr-calculator/',
+        type: 'Reference Guide',
+        description: 'How analysts compute smoothed annualized CAGR to compare multi-year investment performance.'
+      },
+      {
+        title: 'The Rule of 72 — Doubling Time Derivation & Accuracy',
+        source: 'Wikipedia',
+        url: 'https://en.wikipedia.org/wiki/Rule_of_72',
+        type: 'Encyclopedia',
+        description: 'Origin and mathematical accuracy of the Rule of 72 mental shortcut for compounding and inflation.'
       },
       {
         title: 'Zerodha Varsity — Personal Finance Math (Part 1)',
@@ -1275,18 +1310,18 @@ export const LEARN_TOPICS = [
         description: 'AMFI’s structured guide to mapping life goals to mutual fund horizons and inflation.'
       },
       {
-        title: 'Portfolio Management — Concept, Objectives, Process & Types',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/portfolio-management-concept-objectives-process-and-types/',
-        type: 'Article',
-        description: 'How asset allocation, diversification, and periodic rebalancing keep goals on track.'
+        title: 'Asset Allocation — Portfolio Construction & Rebalancing',
+        source: 'Corporate Finance Institute (CFI)',
+        url: 'https://corporatefinanceinstitute.com/resources/wealth-management/asset-allocation/',
+        type: 'Reference Guide',
+        description: 'How strategic equity, fixed-income, and cash weights align portfolios with time horizons and risk.'
       },
       {
-        title: 'Types of Mutual Funds — Choosing Schemes by Horizon',
-        source: 'GeeksforGeeks',
-        url: 'https://www.geeksforgeeks.org/finance/types-of-mutual-funds/',
-        type: 'Article',
-        description: 'Comprehensive classification of mutual funds by structure, asset class, and risk profile.'
+        title: 'What Are Equity Funds? — Long-Term Goal Vehicles',
+        source: 'AMFI (Mutual Funds Sahi Hai)',
+        url: 'https://www.mutualfundssahihai.com/en/what-are-equity-funds',
+        type: 'Official Guide',
+        description: 'Official classification of equity schemes for 7+ year wealth and retirement milestones.'
       },
       {
         title: 'Zerodha Varsity — Personal Finance Background & Orientation',
@@ -1294,6 +1329,13 @@ export const LEARN_TOPICS = [
         url: 'https://zerodha.com/varsity/chapter/background-and-orientation/',
         type: 'Chapter',
         description: 'Why every financial decision starts with personal goals, cash-flow timelines, and realistic return expectations.'
+      },
+      {
+        title: 'SEBI Investor Education Portal',
+        source: 'SEBI India',
+        url: 'https://investor.sebi.gov.in/',
+        type: 'Regulator Portal',
+        description: 'Official SEBI financial planning modules and investor protection guides.'
       }
     ],
     miniQuiz: {
