@@ -12,6 +12,7 @@ import { state } from './state.js';
 import { supabaseService, ADMIN_EMAIL } from './supabaseService.js';
 import { showToast, navigateTo } from './router.js';
 import { AGE_GROUPS, EDUCATION_LEVELS, OCCUPATIONS, INCOME_RANGES, STATES_REGIONS } from '../data/sampleResearchData.js';
+import { LEARN_TOPICS } from '../data/learnData.js';
 
 // ==============================================================
 // 1. LOGIN PAGE VIEW
@@ -417,14 +418,25 @@ export async function renderProfilePage(container) {
     return;
   }
 
-  // Cross-device cloud sync: If user profile not yet loaded into active memory, fetch from Supabase
-  if (!state.userProfile && user.email) {
-    await state.fetchCloudSurveyForCurrentUser(user);
+  // Cross-device cloud sync: Fetch survey profile, quiz attempts & learning progress from Supabase
+  if (user.email) {
+    const syncTasks = [state.fetchCloudActivityForCurrentUser(user)];
+    if (!state.userProfile) {
+      syncTasks.push(state.fetchCloudSurveyForCurrentUser(user));
+    }
+    await Promise.all(syncTasks);
   }
 
   const profile = state.userProfile;
   const isCloud = supabaseService.isConfigured();
   const dbStatus = supabaseService.getStatus();
+  const completedCount = state.getCompletedTopicsCount();
+  const totalModules = LEARN_TOPICS.length;
+  const learningPct = Math.round((completedCount / (totalModules || 1)) * 100);
+  const quizAttempts = state.quizHistory || [];
+  const avgQuizPct = quizAttempts.length
+    ? Math.round(quizAttempts.reduce((acc, q) => acc + Number(q.percentage || 0), 0) / quizAttempts.length)
+    : 0;
 
   const initial = (user.fullName || user.email || 'U')[0].toUpperCase();
 
@@ -551,14 +563,19 @@ export async function renderProfilePage(container) {
 
             <div class="space-y-3 text-xs text-slate-600">
               <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <span class="font-bold text-[11px] uppercase tracking-wide text-slate-500 block mb-1">Educational Track</span>
-                <span class="font-bold text-slate-900 text-sm block">10 Interactive Modules Available</span>
-                <p class="text-[11px] text-slate-500 mt-1">Master budgeting, debt management, compounding, and investment principles.</p>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="font-bold text-[11px] uppercase tracking-wide text-slate-500">Learning Progress</span>
+                  <span class="font-black text-emerald-700 text-xs">${completedCount} / ${totalModules} (${learningPct}%)</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden mb-1.5">
+                  <div class="bg-emerald-500 h-2 rounded-full transition-all" style="width: ${learningPct}%"></div>
+                </div>
+                <p class="text-[11px] text-slate-500">${completedCount === 0 ? 'Start reading modules in the Learning Hub to track progress.' : `${completedCount} module${completedCount > 1 ? 's' : ''} completed.`}</p>
               </div>
 
               <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 text-emerald-900 text-xs font-medium">
-                <span>Quiz Practice Access</span>
-                <span class="font-bold text-emerald-700">Unlocked</span>
+                <span>Quiz Attempts Recorded</span>
+                <span class="font-bold text-emerald-700">${quizAttempts.length}${quizAttempts.length > 0 ? ` (${avgQuizPct}% Avg)` : ''}</span>
               </div>
             </div>
           </div>
@@ -571,6 +588,59 @@ export async function renderProfilePage(container) {
           </a>
         </div>
 
+      </div>
+
+      <!-- Recent Quiz Attempts & Module Activity -->
+      <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200 mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="history" class="w-4 h-4 text-emerald-600"></i>
+              <span>Recent Quiz Attempts</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">Synced across standard quizzes, AI-generated quizzes, and module mini-quizzes.</p>
+          </div>
+          <a href="#quiz" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
+            <span>Take a Quiz</span> <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+
+        ${quizAttempts.length > 0 ? `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+                  <th class="p-3">Topic</th>
+                  <th class="p-3">Type</th>
+                  <th class="p-3">Score</th>
+                  <th class="p-3">Accuracy</th>
+                  <th class="p-3">Completed</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${quizAttempts.slice(0, 10).map(attempt => {
+                  const pct = Math.round(Number(attempt.percentage || 0));
+                  const typeLabel = attempt.quiz_type === 'ai_generated' ? 'AI Quiz' :
+                                    attempt.quiz_type === 'module_practice' ? 'Module Practice' : 'Standard Quiz';
+                  const dateText = attempt.completed_at ? new Date(attempt.completed_at).toLocaleDateString() : 'Recent';
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="p-3 font-semibold text-slate-800">${attempt.quiz_topic || 'Financial Literacy Quiz'}</td>
+                      <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[10px]">${typeLabel}</span></td>
+                      <td class="p-3 font-bold text-slate-900">${attempt.score} / ${attempt.total_questions}</td>
+                      <td class="p-3 font-bold ${pct >= 80 ? 'text-emerald-700' : pct >= 60 ? 'text-teal-700' : 'text-amber-700'}">${pct}%</td>
+                      <td class="p-3 text-slate-500 whitespace-nowrap">${dateText}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 text-center text-xs text-slate-600">
+            No quiz attempts recorded yet. Try the <a href="#quiz" class="text-emerald-700 font-bold underline">Rapid Quiz</a> or <a href="#ai-quiz" class="text-emerald-700 font-bold underline">AI Quiz Generator</a> to track your accuracy!
+          </div>
+        `}
       </div>
 
       <!-- Quick Platform Actions -->

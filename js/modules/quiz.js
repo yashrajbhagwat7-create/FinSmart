@@ -5,10 +5,12 @@
  */
 
 import { QUIZ_QUESTIONS } from '../data/quizData.js';
+import { state } from './state.js';
 
 let currentQuizIndex = 0;
 let userAnswers = []; // array of { questionId, selectedIndex, isCorrect }
 let hasAnsweredCurrent = false;
+let hasRecordedAttempt = false;
 
 export function renderQuiz(container) {
   if (!container) return;
@@ -16,6 +18,7 @@ export function renderQuiz(container) {
   currentQuizIndex = 0;
   userAnswers = [];
   hasAnsweredCurrent = false;
+  hasRecordedAttempt = false;
 
   renderQuizStep(container);
 }
@@ -225,11 +228,16 @@ function renderQuizResults(container) {
           </div>
         </div>
 
-        <p class="text-slate-600 text-sm sm:text-base max-w-md mx-auto mb-8">
+        <p class="text-slate-600 text-sm sm:text-base max-w-md mx-auto mb-6">
           ${percentage >= 80 
             ? 'Excellent! You clearly understand essential concepts like compounding, inflation, loan mechanics, and financial defenses.' 
             : 'Keep building your financial knowledge! Review our curated guides to master compound interest, credit card health, and debt minimization.'}
         </p>
+
+        <div id="quiz-cloud-save-status" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold mb-8">
+          <i data-lucide="cloud" class="w-3.5 h-3.5 text-emerald-600"></i>
+          <span>Saving quiz attempt...</span>
+        </div>
 
         <!-- Action Buttons -->
         <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-6 border-t border-slate-100">
@@ -252,6 +260,28 @@ function renderQuizResults(container) {
 
   container.innerHTML = html;
   if (window.lucide) window.lucide.createIcons();
+
+  const statusEl = container.querySelector('#quiz-cloud-save-status');
+  if (!hasRecordedAttempt) {
+    hasRecordedAttempt = true;
+    state.recordQuizAttempt({
+      quizType: 'standard',
+      topic: 'Rapid Financial Literacy Quiz',
+      score: correctCount,
+      totalQuestions: total
+    }).then((res) => {
+      if (!statusEl) return;
+      if (res?.isCloud) {
+        statusEl.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold mb-8';
+        statusEl.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i><span>Quiz attempt saved to Supabase</span>`;
+      } else {
+        statusEl.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-slate-500"></i><span>Quiz attempt saved locally</span>`;
+      }
+      if (window.lucide) window.lucide.createIcons();
+    });
+  } else if (statusEl) {
+    statusEl.classList.add('hidden');
+  }
 
   container.querySelector('#btn-retake-quiz')?.addEventListener('click', () => {
     renderQuiz(container);

@@ -1,6 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const geminiHandler = require('./api/gemini.js');
 
 const PORT = process.env.PORT || 8000;
 const BASE_DIR = __dirname;
@@ -22,11 +23,38 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf'
 };
 
+function isProtectedPath(reqPath) {
+  const segments = reqPath.split('/').filter(Boolean).map(s => s.toLowerCase());
+  return segments.some(seg =>
+    seg === '.git' ||
+    seg === 'env' ||
+    (seg.startsWith('.env') && seg !== '.env.example')
+  );
+}
+
 const server = http.createServer((req, res) => {
   // Normalize URL path
   let reqPath = decodeURI(req.url.split('?')[0].split('#')[0]);
   if (reqPath === '/' || reqPath === '') {
     reqPath = '/index.html';
+  }
+
+  // Server-side API proxy endpoint for Gemini (reads .env without exposing secrets)
+  if (reqPath === '/api/gemini') {
+    Promise.resolve(geminiHandler(req, res)).catch((err) => {
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=UTF-8' });
+        res.end(JSON.stringify({ error: { message: err?.message || 'Internal Server Error' } }));
+      }
+    });
+    return;
+  }
+
+  // Never serve .env secrets or .git internals as static files
+  if (isProtectedPath(reqPath)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('404 Not Found');
+    return;
   }
 
   const safePath = path.normalize(reqPath).replace(/^(\.\.[\/\\])+/, '');

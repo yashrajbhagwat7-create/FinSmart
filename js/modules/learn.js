@@ -5,6 +5,7 @@
  */
 
 import { LEARN_TOPICS } from '../data/learnData.js';
+import { state } from './state.js';
 
 let activeCategoryFilter = 'all';
 
@@ -24,10 +25,15 @@ export function renderLearnPage(container) {
     ? LEARN_TOPICS
     : LEARN_TOPICS.filter(t => t.category === activeCategoryFilter);
 
+  const totalModules = LEARN_TOPICS.length;
+  const completedCount = state.getCompletedTopicsCount();
+  const progressPct = Math.round((completedCount / (totalModules || 1)) * 100);
+  const progressMap = state.learningProgress || {};
+
   const html = `
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
       <!-- Hub Header -->
-      <div class="text-center max-w-3xl mx-auto mb-10">
+      <div class="text-center max-w-3xl mx-auto mb-8">
         <div class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold uppercase tracking-wider mb-3">
           <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Financial Literacy Academy
         </div>
@@ -37,6 +43,32 @@ export function renderLearnPage(container) {
         <p class="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">
           Clear, jargon-free personal finance fundamentals designed for modern life. Explore practical examples in Indian Rupees (₹), action checklists, and test your comprehension.
         </p>
+      </div>
+
+      <!-- Learning Progress Tracker Card -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs mb-8 max-w-4xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Your Learning Progress</h2>
+              <p class="text-xs text-slate-500">
+                ${state.currentUser
+                  ? 'Synced automatically with your FinSmart cloud profile.'
+                  : 'Progress saved locally. <a href="#login" class="text-emerald-700 font-semibold underline">Sign in</a> to sync across devices.'}
+              </p>
+            </div>
+          </div>
+          <div class="text-left sm:text-right">
+            <span class="text-lg font-black text-emerald-700">${completedCount} / ${totalModules}</span>
+            <span class="text-xs text-slate-500 font-semibold ml-1">Modules Completed (${progressPct}%)</span>
+          </div>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+          <div class="bg-gradient-to-r from-emerald-500 to-teal-400 h-2.5 rounded-full transition-all duration-500" style="width: ${progressPct}%"></div>
+        </div>
       </div>
 
       <!-- Category Filter Pills -->
@@ -53,16 +85,31 @@ export function renderLearnPage(container) {
 
       <!-- Topics Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-        ${filteredTopics.map(topic => `
-          <div class="bg-white rounded-2xl p-6 border border-slate-200 hover:border-emerald-400/80 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between group">
+        ${filteredTopics.map(topic => {
+          const entry = progressMap[topic.id];
+          const isCompleted = Boolean(entry?.completed);
+          const isStarted = Boolean(entry && !isCompleted);
+          return `
+          <div class="bg-white rounded-2xl p-6 border ${isCompleted ? 'border-emerald-300 bg-emerald-50/10' : 'border-slate-200'} hover:border-emerald-400/80 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between group">
             <div>
               <div class="flex items-start justify-between gap-3 mb-4">
-                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center group-hover:scale-105 transition-transform">
-                  <i data-lucide="${topic.icon}" class="w-6 h-6"></i>
+                <div class="w-12 h-12 rounded-xl ${isCompleted ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'} flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <i data-lucide="${isCompleted ? 'check' : topic.icon}" class="w-6 h-6"></i>
                 </div>
-                <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full flex items-center gap-1">
-                  <i data-lucide="clock" class="w-3 h-3"></i> ${topic.readTime}
-                </span>
+                <div class="flex flex-col items-end gap-1.5">
+                  <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full flex items-center gap-1">
+                    <i data-lucide="clock" class="w-3 h-3"></i> ${topic.readTime}
+                  </span>
+                  ${isCompleted ? `
+                    <span class="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <i data-lucide="check-circle-2" class="w-3 h-3"></i> Completed
+                    </span>
+                  ` : isStarted ? `
+                    <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                      In Progress
+                    </span>
+                  ` : ''}
+                </div>
               </div>
 
               <div class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider mb-1">
@@ -84,11 +131,11 @@ export function renderLearnPage(container) {
                 type="button" 
                 class="btn-open-topic inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 group-hover:text-emerald-800"
                 data-id="${topic.id}">
-                Read Guide <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                ${isCompleted ? 'Review Guide' : 'Read Guide'} <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
               </button>
             </div>
           </div>
-        `).join('')}
+        `;}).join('')}
       </div>
 
       <!-- Educational Disclaimer Banner -->
@@ -233,26 +280,68 @@ export function openLearnTopicModal(topic) {
       </div>
 
       <!-- Modal Footer -->
-      <div class="sticky bottom-0 bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-between">
+      <div class="sticky bottom-0 bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <a href="#calculators" class="btn-goto-calc text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1.5">
           <i data-lucide="calculator" class="w-4 h-4"></i> Try Related Calculator
         </a>
-        <button id="btn-close-modal-bottom" type="button" class="px-5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold transition">
-          Done Reading
-        </button>
+        <div class="flex items-center gap-2.5 ml-auto">
+          <button id="btn-toggle-topic-complete" type="button" class="px-4 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5">
+          </button>
+          <button id="btn-close-modal-bottom" type="button" class="px-5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold transition">
+            Done Reading
+          </button>
+        </div>
       </div>
     </div>
   `;
 
   if (window.lucide) window.lucide.createIcons();
 
+  // Record that user accessed this module (preserves completed=true if already completed)
+  state.saveLearningProgress(topic.id, false).then(() => {
+    refreshLearnViewIfActive();
+  });
+
+  const refreshLearnViewIfActive = () => {
+    if (state.currentRoute === 'learn') {
+      const appMain = document.getElementById('app-main');
+      if (appMain) renderLearnPage(appMain);
+    }
+  };
+
+  const toggleBtn = modalContainer.querySelector('#btn-toggle-topic-complete');
+  const syncToggleBtn = () => {
+    if (!toggleBtn) return;
+    const isCompleted = Boolean(state.learningProgress?.[topic.id]?.completed);
+    if (isCompleted) {
+      toggleBtn.className = 'px-4 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-bold transition flex items-center gap-1.5';
+      toggleBtn.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i> Completed`;
+    } else {
+      toggleBtn.className = 'px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-xs font-bold transition flex items-center gap-1.5';
+      toggleBtn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> Mark Complete`;
+    }
+    if (window.lucide) window.lucide.createIcons();
+  };
+  syncToggleBtn();
+
+  toggleBtn?.addEventListener('click', async () => {
+    const currentlyCompleted = Boolean(state.learningProgress?.[topic.id]?.completed);
+    await state.saveLearningProgress(topic.id, !currentlyCompleted, { force: true });
+    syncToggleBtn();
+    refreshLearnViewIfActive();
+  });
+
   // Close handlers
   const closeModal = () => {
     modalContainer.remove();
+    refreshLearnViewIfActive();
   };
 
   modalContainer.querySelector('#btn-close-modal')?.addEventListener('click', closeModal);
-  modalContainer.querySelector('#btn-close-modal-bottom')?.addEventListener('click', closeModal);
+  modalContainer.querySelector('#btn-close-modal-bottom')?.addEventListener('click', async () => {
+    await state.saveLearningProgress(topic.id, true, { force: true });
+    closeModal();
+  });
   modalContainer.querySelector('.btn-goto-calc')?.addEventListener('click', closeModal);
   modalContainer.addEventListener('click', (e) => {
     if (e.target === modalContainer) closeModal();
@@ -261,9 +350,13 @@ export function openLearnTopicModal(topic) {
   // Mini Quiz Handler
   const optButtons = modalContainer.querySelectorAll('.mini-quiz-opt');
   const feedbackEl = modalContainer.querySelector('#mini-quiz-feedback');
+  let hasSubmittedMiniQuiz = false;
 
   optButtons.forEach(btn => {
     btn.addEventListener('click', () => {
+      if (hasSubmittedMiniQuiz) return;
+      hasSubmittedMiniQuiz = true;
+
       const selectedIndex = parseInt(btn.getAttribute('data-idx'), 10);
       const isCorrect = selectedIndex === topic.miniQuiz.correctIndex;
 
@@ -298,6 +391,18 @@ export function openLearnTopicModal(topic) {
       }
 
       feedbackEl.classList.remove('hidden');
+
+      // Record module practice quiz attempt & mark module completed
+      state.recordQuizAttempt({
+        quizType: 'module_practice',
+        topic: topic.title,
+        score: isCorrect ? 1 : 0,
+        totalQuestions: 1
+      });
+      state.saveLearningProgress(topic.id, true, { force: true }).then(() => {
+        syncToggleBtn();
+        refreshLearnViewIfActive();
+      });
     });
   });
 }

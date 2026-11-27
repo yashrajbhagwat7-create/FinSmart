@@ -41,12 +41,73 @@ export const AVAILABLE_MODELS = [
 export const DEFAULT_MODEL = 'gemini-2.5-flash';
 export const FALLBACK_MODEL = 'gemini-1.5-flash';
 
+let serverConfig = {
+  checked: false,
+  available: false,
+  defaultModel: DEFAULT_MODEL
+};
+let serverCheckPromise = null;
+
 // ============================================================================
 // API KEY & SETTINGS MANAGEMENT
 // ============================================================================
 
 /**
- * Retrieve the saved Gemini API key from localStorage.
+ * Check if the backend (/api/gemini) has a server-side GEMINI_API_KEY configured in .env.
+ */
+export async function checkServerGeminiStatus(force = false) {
+  if (serverConfig.checked && !force) {
+    return serverConfig.available;
+  }
+  if (serverCheckPromise && !force) {
+    return serverCheckPromise;
+  }
+
+  serverCheckPromise = (async () => {
+    const prevAvailable = serverConfig.available;
+    try {
+      const res = await fetch('/api/gemini', {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json().catch(() => null);
+        serverConfig = {
+          checked: true,
+          available: Boolean(data?.available),
+          defaultModel: AVAILABLE_MODELS.some(m => m.id === data?.defaultModel)
+            ? data.defaultModel
+            : DEFAULT_MODEL
+        };
+      } else {
+        serverConfig = { checked: true, available: false, defaultModel: DEFAULT_MODEL };
+      }
+    } catch (e) {
+      serverConfig = { checked: true, available: false, defaultModel: DEFAULT_MODEL };
+    } finally {
+      serverCheckPromise = null;
+    }
+
+    if (prevAvailable !== serverConfig.available) {
+      dispatchKeyChangeEvent();
+    }
+    return serverConfig.available;
+  })();
+
+  return serverCheckPromise;
+}
+
+export function isServerGeminiChecked() {
+  return serverConfig.checked;
+}
+
+export function hasServerGeminiKey() {
+  return serverConfig.available;
+}
+
+/**
+ * Retrieve the user's personal saved Gemini API key from localStorage.
  */
 export function getGeminiApiKey() {
   try {
@@ -58,11 +119,18 @@ export function getGeminiApiKey() {
 }
 
 /**
- * Check if a Gemini API key is currently saved.
+ * Check if the user has saved a personal Gemini API key in localStorage.
  */
-export function hasGeminiApiKey() {
+export function hasPersonalApiKey() {
   const key = getGeminiApiKey();
   return Boolean(key && key.length > 5);
+}
+
+/**
+ * Check if Gemini AI is ready via either a personal API key or server-side .env key.
+ */
+export function hasGeminiApiKey() {
+  return hasPersonalApiKey() || serverConfig.available;
 }
 
 /**
@@ -95,13 +163,18 @@ export function removeGeminiApiKey() {
 }
 
 /**
- * Return a masked representation of the API key for display (e.g. "AIzaSy...7x9Q").
+ * Return a masked representation of the active API key source.
  */
 export function getMaskedApiKey() {
   const key = getGeminiApiKey();
-  if (!key) return '';
-  if (key.length <= 8) return '••••••••';
-  return `${key.slice(0, 6)}••••••••${key.slice(-4)}`;
+  if (key) {
+    if (key.length <= 8) return '••••••••';
+    return `${key.slice(0, 6)}••••••••${key.slice(-4)}`;
+  }
+  if (serverConfig.available) {
+    return 'Server .env Key';
+  }
+  return '';
 }
 
 /**
@@ -114,7 +187,7 @@ export function getGeminiModel() {
       return saved;
     }
   } catch (e) {}
-  return DEFAULT_MODEL;
+  return serverConfig.defaultModel || DEFAULT_MODEL;
 }
 
 /**
@@ -130,21 +203,58 @@ export function setGeminiModel(modelId) {
 
 function dispatchKeyChangeEvent() {
   window.dispatchEvent(new CustomEvent('finsmart:gemini-key-change', {
-    detail: { hasKey: hasGeminiApiKey() }
+    detail: { hasKey: hasGeminiApiKey(), hasServerKey: hasServerGeminiKey() }
   }));
+}
+
+// Probe server .env availability on startup (non-blocking)
+if (typeof window !== 'undefined') {
+  checkServerGeminiStatus();
 }
 
 // ============================================================================
 // API VALIDATION & TESTING
 // ============================================================================
 
+async function callGeminiWithKeyOrProxy({ apiKey, model, contents, generationConfig, action = 'generate' }) {
+  if (apiKey) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    let response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents, generationConfig })
+    });
+
+    if (!response.ok && response.status === 404 && model !== FALLBACK_MODEL) {
+      const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${FALLBACK_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      response = await fetch(fallbackEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents, generationConfig })
+      });
+      return { response, modelUsed: FALLBACK_MODEL };
+    }
+
+    return { response, modelUsed: model };
+  }
+
+  const response = await fetch('/api/gemini', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, model, contents, generationConfig })
+  });
+  return { response, modelUsed: model };
+}
+
 /**
- * Tests a Gemini API key by making a lightweight ping call.
+ * Tests a Gemini API key (or the built-in server .env key if omitted) by making a ping call.
  * Returns { success: boolean, message: string, modelUsed?: string }
  */
 export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
-  const key = apiKeyToTest || getGeminiApiKey();
-  if (!key) {
+  const personalKey = (apiKeyToTest ?? getGeminiApiKey() ?? '').trim();
+  const hasServer = !personalKey && (await checkServerGeminiStatus());
+
+  if (!personalKey && !hasServer) {
     return {
       success: false,
       message: 'Please provide an API key to test.'
@@ -152,36 +262,20 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
   }
 
   const model = modelId || getGeminiModel();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
 
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [{ text: 'Respond with exactly one word: READY.' }]
-          }
-        ],
-        generationConfig: {
-          maxOutputTokens: 10,
-          temperature: 0.1
-        }
-      })
+    const { response, modelUsed } = await callGeminiWithKeyOrProxy({
+      apiKey: personalKey || null,
+      model,
+      action: 'ping',
+      contents: [{ parts: [{ text: 'Respond with exactly one word: READY.' }] }],
+      generationConfig: { maxOutputTokens: 10, temperature: 0.1 }
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       const errorMsg = data?.error?.message || `HTTP ${response.status}: ${response.statusText}`;
-      
-      // If 404 and we used 2.5-flash, test fallback to 1.5-flash
-      if (response.status === 404 && model !== FALLBACK_MODEL) {
-        return testGeminiApiKey(key, FALLBACK_MODEL);
-      }
 
       if (response.status === 400 && errorMsg.toLowerCase().includes('api key not valid')) {
         return {
@@ -193,7 +287,7 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
       if (response.status === 429) {
         return {
           success: false,
-          message: 'Rate limit or free quota exceeded on this API key. Please wait a few minutes or generate a new key.'
+          message: 'Rate limit or free quota exceeded on this API key. Please wait a few minutes or try a different key.'
         };
       }
 
@@ -203,12 +297,15 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
       };
     }
 
+    const activeModel = data?.modelUsed || modelUsed;
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (text) {
       return {
         success: true,
-        message: `API Key verified successfully with Google Gemini (${model})!`,
-        modelUsed: model
+        message: personalKey
+          ? `API Key verified successfully with Google Gemini (${activeModel})!`
+          : `Built-in server Gemini key (.env) verified with ${activeModel}!`,
+        modelUsed: activeModel
       };
     }
 
@@ -230,14 +327,7 @@ export async function testGeminiApiKey(apiKeyToTest = null, modelId = null) {
 
 /**
  * Generate a customized personal finance quiz using Google Gemini AI.
- * 
- * @param {Object} options
- * @param {string} options.topic - The financial literacy topic
- * @param {string} options.difficulty - 'Beginner' | 'Intermediate' | 'Advanced'
- * @param {number} options.questionCount - 3, 5, or 10
- * @param {string} options.audience - Target audience description
- * @param {string} options.customNotes - Optional user instructions
- * @returns {Promise<Array>} Array of parsed quiz question objects
+ * Uses user's personal key if provided, otherwise falls back to server .env proxy (/api/gemini).
  */
 export async function generateQuizWithGemini({
   topic = 'Compound Interest & Investing',
@@ -246,13 +336,15 @@ export async function generateQuizWithGemini({
   audience = 'General Adults & Working Professionals',
   customNotes = ''
 }) {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error('MISSING_API_KEY');
+  const personalKey = getGeminiApiKey();
+  if (!personalKey) {
+    const serverReady = await checkServerGeminiStatus();
+    if (!serverReady) {
+      throw new Error('MISSING_API_KEY');
+    }
   }
 
   const model = getGeminiModel();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   // Construct structured prompt for Gemini
   const prompt = `You are a world-class financial educator and certified financial planner creating a high-impact, practical financial literacy quiz.
@@ -290,57 +382,40 @@ Follow this exact JSON schema:
   }
 ]`;
 
+  const contents = [{ parts: [{ text: prompt }] }];
+  const generationConfig = {
+    responseMimeType: 'application/json',
+    temperature: 0.7,
+    maxOutputTokens: 3000
+  };
+
   let response;
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [{ text: prompt }]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.7,
-          maxOutputTokens: 3000
-        }
-      })
-    });
+    ({ response } = await callGeminiWithKeyOrProxy({
+      apiKey: personalKey || null,
+      model,
+      contents,
+      generationConfig,
+      action: 'generate'
+    }));
   } catch (networkErr) {
     throw new Error(`Network failure connecting to Gemini: ${networkErr.message}. Check your internet connection.`);
   }
 
-  // Fallback to gemini-1.5-flash if 404 or unsupported
-  if (!response.ok && response.status === 404 && model !== FALLBACK_MODEL) {
-    console.warn(`Model ${model} returned 404, falling back to ${FALLBACK_MODEL}...`);
-    const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${FALLBACK_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    response = await fetch(fallbackEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.7,
-          maxOutputTokens: 3000
-        }
-      })
-    });
-  }
-
   if (!response.ok) {
     let errorDetails = '';
+    let errorCode = '';
     try {
       const errJson = await response.json();
       errorDetails = errJson?.error?.message || '';
+      errorCode = errJson?.error?.code || '';
     } catch (e) {
       errorDetails = response.statusText;
     }
 
+    if (errorCode === 'MISSING_SERVER_KEY') {
+      throw new Error('MISSING_API_KEY');
+    }
     if (response.status === 400 && errorDetails.toLowerCase().includes('api key not valid')) {
       throw new Error('INVALID_API_KEY');
     }

@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   USER_PROFILE: 'finsmart_user_profile_v1',
   RESEARCH_DATA: 'finsmart_research_data_v1',
   QUIZ_HISTORY: 'finsmart_quiz_history_v1',
+  LEARNING_PROGRESS: 'finsmart_learning_progress_v1',
   ADMIN_AUTH: 'finsmart_admin_auth_v1'
 };
 
@@ -62,13 +63,19 @@ class StateManager {
     }
     this.researchData = storedResearch;
 
-    // 5. Quiz state
+    // 5. Quiz state & persisted activity history (scoped per user)
     this.quizState = {
       currentIndex: 0,
       userAnswers: {}, // { [questionId]: { selectedIndex, isCorrect } }
       score: 0,
       isCompleted: false
     };
+    this.quizHistory = this.loadFromStorage(this.getUserQuizHistoryKey(this.currentUser), []);
+    this.learningProgress = this.loadFromStorage(this.getUserLearningProgressKey(this.currentUser), {});
+
+    if (this.currentUser?.email) {
+      this.fetchCloudActivityForCurrentUser(this.currentUser);
+    }
 
     // 6. Active route
     this.currentRoute = window.location.hash ? window.location.hash.replace('#', '') : 'home';
@@ -109,6 +116,26 @@ class StateManager {
     return 'finsmart_survey_progress_guest';
   }
 
+  getUserQuizHistoryKey(user = this.currentUser) {
+    if (user && user.email) {
+      return `${STORAGE_KEYS.QUIZ_HISTORY}_${user.email.toLowerCase().trim()}`;
+    }
+    if (user && user.id) {
+      return `${STORAGE_KEYS.QUIZ_HISTORY}_${user.id}`;
+    }
+    return `${STORAGE_KEYS.QUIZ_HISTORY}_guest`;
+  }
+
+  getUserLearningProgressKey(user = this.currentUser) {
+    if (user && user.email) {
+      return `${STORAGE_KEYS.LEARNING_PROGRESS}_${user.email.toLowerCase().trim()}`;
+    }
+    if (user && user.id) {
+      return `${STORAGE_KEYS.LEARNING_PROGRESS}_${user.id}`;
+    }
+    return `${STORAGE_KEYS.LEARNING_PROGRESS}_guest`;
+  }
+
   // Auth state management: strictly isolates diagnostic assessment per account
   async setCurrentUser(user) {
     this.currentUser = user;
@@ -132,18 +159,30 @@ class StateManager {
         answers: {}
       });
 
-      // 3. Cross-device persistence: If no local profile found for this user, fetch from Supabase Cloud
-      if (!this.userProfile && user.email) {
-        await this.fetchCloudSurveyForCurrentUser(user);
+      // 3. Load THIS user's quiz history & learning progress
+      this.quizHistory = this.loadFromStorage(this.getUserQuizHistoryKey(user), []);
+      this.learningProgress = this.loadFromStorage(this.getUserLearningProgressKey(user), {});
+
+      // 4. Cross-device persistence: Fetch survey profile, quiz attempts & learning progress from Supabase Cloud
+      if (user.email) {
+        const tasks = [this.fetchCloudActivityForCurrentUser(user)];
+        if (!this.userProfile) {
+          tasks.push(this.fetchCloudSurveyForCurrentUser(user));
+        }
+        await Promise.all(tasks);
       }
     } else {
-      // User logged out: clear active user profile and reset survey progress
+      // User logged out: clear active user profile, reset survey progress, and load guest activity
       this.userProfile = null;
       this.clearSurveyProgress();
+      this.quizHistory = this.loadFromStorage(this.getUserQuizHistoryKey(null), []);
+      this.learningProgress = this.loadFromStorage(this.getUserLearningProgressKey(null), {});
     }
     this.notify('auth');
     this.notify('profile');
     this.notify('survey');
+    this.notify('quiz');
+    this.notify('learning');
   }
 
   async fetchCloudSurveyForCurrentUser(user = this.currentUser) {
@@ -335,6 +374,141 @@ class StateManager {
 
     this.notify('profile');
     return cloudRes;
+  }
+
+  async fetchCloudActivityForCurrentUser(user = this.currentUser) {
+    if (!user || !user.email) return;
+
+    try {
+      const [quizRes, learnRes] = await Promise.all([
+        supabaseService.fetchQuizAttempts(user, 50),
+        supabaseService.fetchLearningProgress(user)
+      ]);
+
+      if (quizRes?.success && Array.isArray(quizRes.data)) {
+        const localUnsynced = (this.quizHistory || []).filter(item =>
+          String(item.id || '').startsWith('local_') &&
+          !quizRes.data.some(c =>
+            c.quiz_topic === item.quiz_topic &&
+            c.quiz_type === item.quiz_type &&
+            Number(c.score) === Number(item.score) &&
+            c.completed_at === item.completed_at
+          )
+        );
+        this.quizHistory = [...localUnsynced, ...quizRes.data];
+        this.saveToStorage(this.getUserQuizHistoryKey(user), this.quizHistory);
+        this.notify('quiz');
+      }
+
+      if (learnRes?.success && Array.isArray(learnRes.data)) {
+        const merged = { ...(this.learningProgress || {}) };
+        for (const row of learnRes.data) {
+          if (!row?.topic_id) continue;
+          const existing = merged[row.topic_id];
+          merged[row.topic_id] = {
+            id: row.id,
+            topic_id: row.topic_id,
+            completed: Boolean(row.completed || existing?.completed),
+            last_accessed_at: row.last_accessed_at || existing?.last_accessed_at || new Date().toISOString()
+          };
+        }
+        this.learningProgress = merged;
+        this.saveToStorage(this.getUserLearningProgressKey(user), this.learningProgress);
+        this.notify('learning');
+      }
+    } catch (e) {
+      console.warn('Cloud quiz/learning sync skipped:', e);
+    }
+  }
+
+  async recordQuizAttempt({ quizType = 'standard', topic = 'General Financial Literacy', score, totalQuestions }) {
+    const safeTotal = Math.max(1, Math.round(Number(totalQuestions || 1)));
+    const safeScore = Math.max(0, Math.min(safeTotal, Math.round(Number(score || 0))));
+    const timestamp = new Date().toISOString();
+    const tempId = `local_quiz_${Date.now()}`;
+
+    const localRecord = {
+      id: tempId,
+      quiz_type: quizType,
+      quiz_topic: topic,
+      score: safeScore,
+      total_questions: safeTotal,
+      percentage: Number(((safeScore / safeTotal) * 100).toFixed(2)),
+      completed_at: timestamp
+    };
+
+    const historyKey = this.getUserQuizHistoryKey(this.currentUser);
+    this.quizHistory = [localRecord, ...(this.quizHistory || [])].slice(0, 100);
+    this.saveToStorage(historyKey, this.quizHistory);
+    this.notify('quiz');
+
+    let cloudRes = null;
+    try {
+      cloudRes = await supabaseService.saveQuizAttempt(
+        { quizType, topic, score: safeScore, totalQuestions: safeTotal, completed_at: timestamp },
+        this.currentUser
+      );
+      if (cloudRes?.isCloud && cloudRes?.data) {
+        this.quizHistory = this.quizHistory.map(item =>
+          item.id === tempId ? cloudRes.data : item
+        );
+        this.saveToStorage(historyKey, this.quizHistory);
+        this.notify('quiz');
+      }
+    } catch (e) {
+      console.warn('Supabase quiz attempt sync skipped:', e);
+    }
+
+    return cloudRes;
+  }
+
+  async saveLearningProgress(topicId, completed = true, { force = false } = {}) {
+    if (!topicId) return null;
+
+    const existing = this.learningProgress?.[topicId];
+    const finalCompleted = force ? Boolean(completed) : Boolean(completed || existing?.completed);
+    const nowIso = new Date().toISOString();
+
+    const updatedEntry = {
+      ...(existing || {}),
+      topic_id: topicId,
+      completed: finalCompleted,
+      last_accessed_at: nowIso
+    };
+
+    this.learningProgress = {
+      ...(this.learningProgress || {}),
+      [topicId]: updatedEntry
+    };
+
+    const progressKey = this.getUserLearningProgressKey(this.currentUser);
+    this.saveToStorage(progressKey, this.learningProgress);
+    this.notify('learning');
+
+    let cloudRes = null;
+    try {
+      cloudRes = await supabaseService.saveLearningProgress({
+        topicId,
+        completed: finalCompleted,
+        user: this.currentUser
+      });
+      if (cloudRes?.isCloud && cloudRes?.data) {
+        this.learningProgress[topicId] = {
+          ...updatedEntry,
+          id: cloudRes.data.id,
+          last_accessed_at: cloudRes.data.last_accessed_at || nowIso
+        };
+        this.saveToStorage(progressKey, this.learningProgress);
+      }
+    } catch (e) {
+      console.warn('Supabase learning progress sync skipped:', e);
+    }
+
+    return cloudRes;
+  }
+
+  getCompletedTopicsCount() {
+    return Object.values(this.learningProgress || {}).filter(entry => entry && entry.completed).length;
   }
 
   addAnonymizedResearchRecord(record) {

@@ -59,6 +59,7 @@ class SupabaseService {
     this.status = 'connected';
     this.lastError = null;
     this.listeners = [];
+    this.profileIdCache = {};
     this.init();
   }
 
@@ -515,43 +516,317 @@ class SupabaseService {
   }
 
   // ==============================================================
-  // QUIZ ATTEMPT DATABASE OPS
+  // PROFILE RESOLUTION & QUIZ / LEARNING PROGRESS DATABASE OPS
   // ==============================================================
-  async saveQuizAttempt(attempt) {
-    const payload = {
-      user_id: null,
-      quiz_type: attempt.quizType || 'standard',
-      quiz_topic: attempt.topic || 'General Financial Literacy',
-      score: attempt.score,
-      total_questions: attempt.totalQuestions,
-      percentage: Math.round((attempt.score / (attempt.totalQuestions || 1)) * 100),
-      completed_at: new Date().toISOString()
-    };
-
+  getRestConfig() {
     const config = this.getConfig();
     const targetUrl = normalizeSupabaseUrl(config.url || DEFAULT_SUPABASE_CONFIG.url);
     const targetKey = (config.anonKey && config.anonKey.startsWith('ey')) ? config.anonKey : DEFAULT_SUPABASE_CONFIG.anonKey;
+    return { targetUrl, targetKey };
+  }
+
+  async ensureUserProfileId(user = null) {
+    const activeUser = user || this.getSessionUser();
+    const cleanEmail = (activeUser?.email || '').toLowerCase().trim();
+    if (!cleanEmail) return null;
+
+    if (isValidUUID(activeUser?.profileId)) {
+      this.profileIdCache[cleanEmail] = activeUser.profileId;
+      return activeUser.profileId;
+    }
+
+    if (isValidUUID(this.profileIdCache[cleanEmail])) {
+      return this.profileIdCache[cleanEmail];
+    }
+
+    const { targetUrl, targetKey } = this.getRestConfig();
+
+    // 1. Check if profile already exists in public.profiles
+    try {
+      const res = await fetch(
+        `${targetUrl}/rest/v1/profiles?email=eq.${encodeURIComponent(cleanEmail)}&select=id&limit=1`,
+        {
+          headers: {
+            'apikey': targetKey,
+            'Authorization': `Bearer ${targetKey}`
+          }
+        }
+      );
+
+      if (res.ok) {
+        const rows = await res.json().catch(() => []);
+        if (Array.isArray(rows) && rows.length > 0 && isValidUUID(rows[0].id)) {
+          this.profileIdCache[cleanEmail] = rows[0].id;
+          return rows[0].id;
+        }
+      }
+    } catch (err) {
+      console.warn('[SupabaseService] Profile lookup failed:', err);
+    }
+
+    // 2. Create/upsert profile row so foreign keys on quiz_attempts and learning_progress succeed
+    const isOwner = cleanEmail === ADMIN_EMAIL.toLowerCase();
+    const rawRole = activeUser?.role || (isOwner ? 'admin' : 'learner');
+    const safeRole = ['learner', 'educator', 'researcher', 'admin'].includes(rawRole) ? rawRole : 'learner';
+
+    const profilePayload = {
+      auth_user_id: isValidUUID(activeUser?.id) ? activeUser.id : null,
+      email: cleanEmail,
+      full_name: (activeUser?.fullName || cleanEmail.split('@')[0] || 'FinSmart Learner').trim().slice(0, 255),
+      role: safeRole,
+      demographic_age_group: activeUser?.demographics?.age_group || null,
+      demographic_education: activeUser?.demographics?.education || null,
+      demographic_occupation: activeUser?.demographics?.occupation || null,
+      demographic_income_range: activeUser?.demographics?.income_range || null,
+      demographic_location: activeUser?.demographics?.location || null
+    };
 
     try {
-      await fetch(`${targetUrl}/rest/v1/quiz_attempts`, {
+      const createRes = await fetch(`${targetUrl}/rest/v1/profiles`, {
         method: 'POST',
         headers: {
           'apikey': targetKey,
           'Authorization': `Bearer ${targetKey}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation'
+        },
+        body: JSON.stringify(profilePayload)
+      });
+
+      if (createRes.ok) {
+        const created = await createRes.json().catch(() => []);
+        const row = Array.isArray(created) ? created[0] : created;
+        if (isValidUUID(row?.id)) {
+          this.profileIdCache[cleanEmail] = row.id;
+          return row.id;
+        }
+      } else if (createRes.status === 409) {
+        // Profile already exists (concurrent insert); re-fetch id by email
+        const retryRes = await fetch(
+          `${targetUrl}/rest/v1/profiles?email=eq.${encodeURIComponent(cleanEmail)}&select=id&limit=1`,
+          {
+            headers: {
+              'apikey': targetKey,
+              'Authorization': `Bearer ${targetKey}`
+            }
+          }
+        );
+        if (retryRes.ok) {
+          const retryRows = await retryRes.json().catch(() => []);
+          if (Array.isArray(retryRows) && retryRows.length > 0 && isValidUUID(retryRows[0].id)) {
+            this.profileIdCache[cleanEmail] = retryRows[0].id;
+            return retryRows[0].id;
+          }
+        }
+      } else {
+        const errJson = await createRes.json().catch(() => ({}));
+        console.warn('[SupabaseService] Profile insert failed:', createRes.status, errJson);
+      }
+    } catch (err) {
+      console.warn('[SupabaseService] Profile creation error:', err);
+    }
+
+    return null;
+  }
+
+  async saveQuizAttempt(attempt, user = null) {
+    const allowedTypes = ['standard', 'ai_generated', 'module_practice'];
+    const quizType = allowedTypes.includes(attempt?.quizType)
+      ? attempt.quizType
+      : allowedTypes.includes(attempt?.quiz_type)
+        ? attempt.quiz_type
+        : 'standard';
+
+    const totalQuestions = Math.max(1, Math.round(Number(attempt?.totalQuestions ?? attempt?.total_questions ?? 1)));
+    const score = Math.max(0, Math.min(totalQuestions, Math.round(Number(attempt?.score ?? 0))));
+    const percentage = Number(((score / totalQuestions) * 100).toFixed(2));
+    const topic = String(attempt?.topic || attempt?.quiz_topic || 'General Financial Literacy').trim().slice(0, 150);
+
+    const profileId = await this.ensureUserProfileId(user);
+
+    const payload = {
+      user_id: isValidUUID(profileId) ? profileId : null,
+      quiz_type: quizType,
+      quiz_topic: topic,
+      score,
+      total_questions: totalQuestions,
+      percentage,
+      completed_at: attempt?.completed_at || new Date().toISOString()
+    };
+
+    const { targetUrl, targetKey } = this.getRestConfig();
+
+    try {
+      const res = await fetch(`${targetUrl}/rest/v1/quiz_attempts`, {
+        method: 'POST',
+        headers: {
+          'apikey': targetKey,
+          'Authorization': `Bearer ${targetKey}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation'
         },
         body: JSON.stringify(payload)
       });
-      return;
-    } catch (e) {}
 
-    if (this.isConfigured() && this.client) {
+      if (res.ok) {
+        const inserted = await res.json().catch(() => []);
+        const savedRow = Array.isArray(inserted) ? inserted[0] : inserted;
+        console.log('✅ Quiz attempt recorded to Supabase PostgreSQL:', savedRow);
+        return { success: true, data: savedRow || payload, isCloud: true };
+      }
+
+      const errJson = await res.json().catch(() => ({}));
+      const errMsg = errJson.message || `HTTP ${res.status}`;
+      console.error('❌ Supabase quiz_attempts POST error:', res.status, errMsg, errJson);
+      return { success: false, error: errMsg, isCloud: false };
+    } catch (e) {
+      console.warn('[SupabaseService] Direct quiz_attempts fetch failed, trying client fallback:', e);
+    }
+
+    const client = this.getClient();
+    if (this.isConfigured() && client) {
       try {
-        await this.client.from('quiz_attempts').insert([payload]);
+        const { data, error } = await client.from('quiz_attempts').insert([payload]).select();
+        if (!error && data?.[0]) {
+          return { success: true, data: data[0], isCloud: true };
+        }
+        return { success: false, error: error?.message || 'Client insert failed', isCloud: false };
       } catch (e) {
         console.warn('Could not record quiz attempt in Supabase:', e);
       }
     }
+
+    return { success: false, isCloud: false, error: 'Saved locally only' };
+  }
+
+  async fetchQuizAttempts(user = null, limit = 50) {
+    const { targetUrl, targetKey } = this.getRestConfig();
+    let filterQuery = '';
+
+    if (user?.email) {
+      const profileId = await this.ensureUserProfileId(user);
+      if (!isValidUUID(profileId)) {
+        return { success: true, data: [], isCloud: false };
+      }
+      filterQuery = `user_id=eq.${encodeURIComponent(profileId)}&`;
+    }
+
+    try {
+      const res = await fetch(
+        `${targetUrl}/rest/v1/quiz_attempts?${filterQuery}select=*&order=completed_at.desc&limit=${limit}`,
+        {
+          headers: {
+            'apikey': targetKey,
+            'Authorization': `Bearer ${targetKey}`
+          }
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json().catch(() => []);
+        if (Array.isArray(data)) {
+          return { success: true, data, isCloud: true };
+        }
+      }
+    } catch (err) {
+      console.warn('[SupabaseService] Fetching quiz attempts failed:', err);
+    }
+
+    return { success: false, data: [], isCloud: false };
+  }
+
+  async saveLearningProgress({ topicId, completed = true, user = null }) {
+    if (!topicId) return { success: false, isCloud: false, error: 'Missing topicId' };
+
+    const profileId = await this.ensureUserProfileId(user);
+    if (!isValidUUID(profileId)) {
+      return { success: false, isCloud: false, reason: 'auth_required' };
+    }
+
+    const payload = {
+      user_id: profileId,
+      topic_id: String(topicId).trim().slice(0, 100),
+      completed: Boolean(completed),
+      last_accessed_at: new Date().toISOString()
+    };
+
+    const { targetUrl, targetKey } = this.getRestConfig();
+
+    try {
+      const res = await fetch(`${targetUrl}/rest/v1/learning_progress?on_conflict=user_id,topic_id`, {
+        method: 'POST',
+        headers: {
+          'apikey': targetKey,
+          'Authorization': `Bearer ${targetKey}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates,return=representation'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        const inserted = await res.json().catch(() => []);
+        const savedRow = Array.isArray(inserted) ? inserted[0] : inserted;
+        console.log('✅ Learning progress recorded to Supabase PostgreSQL:', savedRow);
+        return { success: true, data: savedRow || payload, isCloud: true };
+      }
+
+      const errJson = await res.json().catch(() => ({}));
+      const errMsg = errJson.message || `HTTP ${res.status}`;
+      console.error('❌ Supabase learning_progress POST error:', res.status, errMsg, errJson);
+      return { success: false, error: errMsg, isCloud: false };
+    } catch (err) {
+      console.warn('[SupabaseService] Direct learning_progress upsert failed, trying client fallback:', err);
+    }
+
+    const client = this.getClient();
+    if (this.isConfigured() && client) {
+      try {
+        const { data, error } = await client
+          .from('learning_progress')
+          .upsert([payload], { onConflict: 'user_id,topic_id' })
+          .select();
+        if (!error && data?.[0]) {
+          return { success: true, data: data[0], isCloud: true };
+        }
+      } catch (err) {
+        console.warn('Could not save learning progress in Supabase:', err);
+      }
+    }
+
+    return { success: false, isCloud: false, error: 'Saved locally only' };
+  }
+
+  async fetchLearningProgress(user = null) {
+    const profileId = await this.ensureUserProfileId(user);
+    if (!isValidUUID(profileId)) {
+      return { success: false, data: [], isCloud: false };
+    }
+
+    const { targetUrl, targetKey } = this.getRestConfig();
+
+    try {
+      const res = await fetch(
+        `${targetUrl}/rest/v1/learning_progress?user_id=eq.${encodeURIComponent(profileId)}&select=*&order=last_accessed_at.desc`,
+        {
+          headers: {
+            'apikey': targetKey,
+            'Authorization': `Bearer ${targetKey}`
+          }
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json().catch(() => []);
+        if (Array.isArray(data)) {
+          return { success: true, data, isCloud: true };
+        }
+      }
+    } catch (err) {
+      console.warn('[SupabaseService] Fetching learning progress failed:', err);
+    }
+
+    return { success: false, data: [], isCloud: false };
   }
 
   // ==============================================================

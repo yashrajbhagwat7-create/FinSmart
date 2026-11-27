@@ -9,6 +9,9 @@ import {
   setGeminiApiKey,
   removeGeminiApiKey,
   hasGeminiApiKey,
+  hasPersonalApiKey,
+  hasServerGeminiKey,
+  checkServerGeminiStatus,
   getGeminiModel,
   setGeminiModel,
   testGeminiApiKey,
@@ -81,15 +84,18 @@ export function updateNavbarApiKeyStatus() {
  * @param {Function} [options.onSaved] - Callback when key is saved successfully
  * @param {string} [options.message] - Optional contextual prompt message
  */
-export function openApiKeyModal(options = {}) {
+export async function openApiKeyModal(options = {}) {
   // Remove existing modal if present
   if (modalElement) {
     modalElement.remove();
   }
 
+  await checkServerGeminiStatus();
   const currentKey = getGeminiApiKey();
   const currentModel = getGeminiModel();
-  const isConfigured = Boolean(currentKey);
+  const hasPersonalKey = hasPersonalApiKey();
+  const hasServerKey = hasServerGeminiKey();
+  const isConfigured = hasPersonalKey || hasServerKey;
 
   const modal = document.createElement('div');
   modal.id = 'gemini-key-modal';
@@ -118,11 +124,13 @@ export function openApiKeyModal(options = {}) {
               <span id="modal-key-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                 isConfigured ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
               }">
-                ${isConfigured ? 'Key Configured' : 'Key Required'}
+                ${hasPersonalKey ? 'Personal Key Active' : hasServerKey ? 'Built-in Key Active' : 'Key Required'}
               </span>
             </div>
             <p class="text-xs text-slate-300 mt-1">
-              Provide your own free Google Gemini API key to generate intelligent financial quizzes.
+              ${hasServerKey && !hasPersonalKey
+                ? 'Platform server key (.env) is active. Optionally override with your own personal key.'
+                : 'Provide your own free Google Gemini API key to generate intelligent financial quizzes.'}
             </p>
           </div>
         </div>
@@ -130,6 +138,13 @@ export function openApiKeyModal(options = {}) {
 
       <!-- Modal Body -->
       <div class="p-6 sm:p-7 space-y-6 max-h-[75vh] overflow-y-auto">
+
+        ${hasServerKey && !hasPersonalKey ? `
+          <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900 flex items-start gap-2.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"></i>
+            <span><strong>Built-in Gemini AI Ready:</strong> A server-side key from <code class="bg-white px-1 py-0.5 rounded border border-emerald-200 font-mono text-[11px]">.env</code> is already active, so users don't need to create their own key. You can still paste a personal key below to override it.</span>
+          </div>
+        ` : ''}
 
         ${options.message ? `
           <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900 flex items-start gap-2.5">
@@ -141,7 +156,7 @@ export function openApiKeyModal(options = {}) {
         <!-- API Key Input Section -->
         <div>
           <label for="input-gemini-key" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-            Google Gemini API Key <span class="text-rose-500">*</span>
+            Google Gemini API Key ${hasServerKey ? '<span class="text-slate-400 font-normal normal-case">(Optional Override)</span>' : '<span class="text-rose-500">*</span>'}
           </label>
           <div class="relative">
             <input 
@@ -225,7 +240,7 @@ export function openApiKeyModal(options = {}) {
       <!-- Modal Footer -->
       <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div>
-          ${isConfigured ? `
+          ${hasPersonalKey ? `
             <button 
               type="button" 
               id="btn-remove-api-key" 
@@ -332,7 +347,7 @@ export function openApiKeyModal(options = {}) {
     const keyVal = (inputKey.value || '').trim();
     const modelVal = selectModel.value;
 
-    if (!keyVal) {
+    if (!keyVal && !hasServerKey) {
       testStatusEl.className = 'p-4 rounded-2xl text-xs sm:text-sm bg-rose-50 border border-rose-200 text-rose-800';
       testStatusEl.innerHTML = `
         <div class="flex items-center gap-2 font-bold mb-1">
@@ -360,8 +375,8 @@ export function openApiKeyModal(options = {}) {
     `;
     testStatusEl.classList.remove('hidden');
 
-    // Run connection test
-    const testResult = await testGeminiApiKey(keyVal, modelVal);
+    // Run connection test (tests personal key if provided, otherwise tests server .env key)
+    const testResult = await testGeminiApiKey(keyVal || null, modelVal);
 
     saveBtn.disabled = false;
     saveSpinner.classList.add('hidden');
@@ -369,8 +384,9 @@ export function openApiKeyModal(options = {}) {
     saveText.textContent = 'Test & Save Key';
 
     if (testResult.success) {
-      // Save valid key and model
-      setGeminiApiKey(keyVal);
+      if (keyVal) {
+        setGeminiApiKey(keyVal);
+      }
       setGeminiModel(testResult.modelUsed || modelVal);
       updateNavbarApiKeyStatus();
 
@@ -383,7 +399,7 @@ export function openApiKeyModal(options = {}) {
       `;
       if (window.lucide) window.lucide.createIcons();
 
-      showToast('Google Gemini API Key saved and verified!', 'success');
+      showToast(keyVal ? 'Google Gemini API Key saved and verified!' : 'Gemini AI model saved & server key verified!', 'success');
 
       if (typeof options.onSaved === 'function') {
         options.onSaved(keyVal, testResult.modelUsed || modelVal);

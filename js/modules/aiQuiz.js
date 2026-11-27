@@ -6,6 +6,10 @@
 
 import {
   hasGeminiApiKey,
+  hasPersonalApiKey,
+  hasServerGeminiKey,
+  isServerGeminiChecked,
+  checkServerGeminiStatus,
   getMaskedApiKey,
   getGeminiModel,
   generateQuizWithGemini,
@@ -13,6 +17,7 @@ import {
 } from './geminiService.js';
 import { openApiKeyModal } from './apiKeyModal.js';
 import { showToast } from './router.js';
+import { state as appState } from './state.js';
 
 // Pre-curated topic presets for quick selection
 const POPULAR_TOPICS = [
@@ -41,6 +46,7 @@ let state = {
   currentQuestionIndex: 0,
   userAnswers: [],
   hasAnsweredCurrent: false,
+  hasRecordedAttempt: false,
   isSampleQuiz: false,
   error: null
 };
@@ -93,8 +99,19 @@ function renderCurrentView(container) {
 
 function renderGeneratorView(container) {
   const isKeyConfigured = hasGeminiApiKey();
+  const isPersonalKey = hasPersonalApiKey();
+  const isServerKey = hasServerGeminiKey();
   const maskedKey = getMaskedApiKey();
   const currentModel = getGeminiModel();
+
+  if (!isServerGeminiChecked()) {
+    checkServerGeminiStatus().then((available) => {
+      if (available && state.view === 'generator' && container.isConnected) {
+        renderGeneratorView(container);
+        if (window.lucide) window.lucide.createIcons();
+      }
+    });
+  }
 
   const html = `
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 animate-fade-in">
@@ -121,7 +138,7 @@ function renderGeneratorView(container) {
                   : 'bg-amber-950/60 border-amber-500/40 text-amber-300 hover:bg-amber-900/80 animate-pulse'
               }">
               <i data-lucide="key" class="w-3.5 h-3.5"></i>
-              <span>${isKeyConfigured ? `API Key Active (${maskedKey})` : 'Enter Gemini API Key'}</span>
+              <span>${isPersonalKey ? `API Key Active (${maskedKey})` : isServerKey ? 'Built-in AI Key Active' : 'Enter Gemini API Key'}</span>
             </button>
           </div>
 
@@ -161,7 +178,7 @@ function renderGeneratorView(container) {
         <div class="bg-white border border-emerald-200/80 rounded-2xl px-5 py-3.5 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
           <div class="flex items-center gap-2.5 text-xs text-slate-700">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span><strong>Gemini AI Connected:</strong> Using <code class="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-mono text-[11px]">${currentModel}</code></span>
+            <span><strong>Gemini AI ${isPersonalKey ? 'Connected' : 'Ready'}:</strong> Using <code class="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-mono text-[11px]">${currentModel}</code></span>
             <span class="text-slate-400">|</span>
             <span class="text-slate-500 font-mono text-[11px]">${maskedKey}</span>
           </div>
@@ -169,7 +186,7 @@ function renderGeneratorView(container) {
             type="button" 
             id="btn-change-api-key" 
             class="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
-            <i data-lucide="settings" class="w-3.5 h-3.5"></i> Change Key or Model
+            <i data-lucide="settings" class="w-3.5 h-3.5"></i> ${isPersonalKey ? 'Change Key or Model' : 'Model / Override Key'}
           </button>
         </div>
       `}
@@ -469,7 +486,8 @@ function attachGeneratorListeners(container) {
 
   // Generate Button Click
   container.querySelector('#btn-generate-ai-quiz')?.addEventListener('click', async () => {
-    // If no API key configured, guide user to enter it!
+    await checkServerGeminiStatus();
+    // If neither personal key nor server .env key is configured, guide user to enter one!
     if (!hasGeminiApiKey()) {
       openApiKeyModal({
         message: 'A Google Gemini API key is needed to generate live AI quizzes. Please paste your key below (it only takes 30 seconds to get one for free).',
@@ -495,6 +513,7 @@ function attachGeneratorListeners(container) {
         state.currentQuestionIndex = 0;
         state.userAnswers = [];
         state.hasAnsweredCurrent = false;
+        state.hasRecordedAttempt = false;
         state.view = 'quiz';
         renderCurrentView(container);
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -525,6 +544,7 @@ async function triggerQuizGeneration(container) {
     state.currentQuestionIndex = 0;
     state.userAnswers = [];
     state.hasAnsweredCurrent = false;
+    state.hasRecordedAttempt = false;
     state.view = 'quiz';
     renderCurrentView(container);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -817,11 +837,16 @@ function renderResultsView(container) {
           </div>
         </div>
 
-        <p class="text-slate-600 text-sm sm:text-base max-w-lg mx-auto mb-8 leading-relaxed">
+        <p class="text-slate-600 text-sm sm:text-base max-w-lg mx-auto mb-6 leading-relaxed">
           ${percentage >= 80 
             ? 'Remarkable proficiency! You demonstrated a deep understanding of practical money management, compounding math, and financial tradeoffs.' 
             : 'Every mistake is a learning milestone! Review Gemini AI\'s comprehensive explanations below to reinforce your knowledge.'}
         </p>
+
+        <div id="ai-quiz-cloud-save-status" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold mb-8">
+          <i data-lucide="cloud" class="w-3.5 h-3.5 text-emerald-600"></i>
+          <span>Saving quiz attempt...</span>
+        </div>
 
         <!-- Primary Action Buttons -->
         <div class="flex flex-wrap items-center justify-center gap-3 pt-6 border-t border-slate-100">
@@ -921,6 +946,28 @@ function renderResultsView(container) {
 
   container.innerHTML = html;
 
+  const statusEl = container.querySelector('#ai-quiz-cloud-save-status');
+  if (!state.hasRecordedAttempt) {
+    state.hasRecordedAttempt = true;
+    appState.recordQuizAttempt({
+      quizType: 'ai_generated',
+      topic: state.topic || 'AI Financial Quiz',
+      score: correctCount,
+      totalQuestions: total
+    }).then((res) => {
+      if (!statusEl) return;
+      if (res?.isCloud) {
+        statusEl.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold mb-8';
+        statusEl.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i><span>Quiz attempt saved to Supabase</span>`;
+      } else {
+        statusEl.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-slate-500"></i><span>Quiz attempt saved locally</span>`;
+      }
+      if (window.lucide) window.lucide.createIcons();
+    });
+  } else if (statusEl) {
+    statusEl.classList.add('hidden');
+  }
+
   // Bind actions
   container.querySelector('#btn-generate-another')?.addEventListener('click', () => {
     state.view = 'generator';
@@ -932,6 +979,7 @@ function renderResultsView(container) {
     state.currentQuestionIndex = 0;
     state.userAnswers = [];
     state.hasAnsweredCurrent = false;
+    state.hasRecordedAttempt = false;
     state.view = 'quiz';
     renderCurrentView(container);
     window.scrollTo({ top: 0, behavior: 'smooth' });

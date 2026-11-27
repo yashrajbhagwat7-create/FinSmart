@@ -2,3 +2,9 @@ local_server.js
 server.js
 *.bat
 push_to_github.mjs
+.env
+.env.local
+.env.*.local
+.env/*
+env/*
+docs/

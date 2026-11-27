@@ -52,8 +52,14 @@ function getFilesRecursively(dir, baseDir = dir) {
     const fullPath = path.join(dir, entry.name);
     const relPath = path.relative(baseDir, fullPath).replace(/\\/g, '/');
 
-    // Skip ignored files and directories
-    if (entry.name === '.git' || entry.name === 'node_modules' || entry.name === 'push_to_github.mjs') {
+    // Skip ignored files and directories (never upload local .env secrets)
+    if (
+      entry.name === '.git' ||
+      entry.name === 'node_modules' ||
+      entry.name === 'push_to_github.mjs' ||
+      entry.name === 'env' ||
+      (entry.name.startsWith('.env') && entry.name !== '.env.example')
+    ) {
       continue;
     }
 
